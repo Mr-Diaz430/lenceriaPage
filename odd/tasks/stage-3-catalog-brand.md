@@ -148,3 +148,23 @@ The scope decision was taken from a documented mapping of `odd/tasks/stage-1-sto
   REPEATABLE READ inside a transaction that always rolls back, so a count cannot move under concurrent
   commits. Twelve consecutive full-suite runs were green afterwards (24 files, 217 tests; the suite reached
   25 files and 220 tests once T5's tests landed).
+
+### L7 — stage closure verification (T6)
+
+- The parent ran the full gate on the final tree of `feat/stage-3-catalog-brand`: `npm test` exit 0 with 26
+  files and 223 tests passed; `npm run lint` exit 0; `npm run typecheck` exit 0; `npm run build` exit 0 with
+  `/admin/categorias` and `/categoria/[slug]` both served dynamically.
+- Independent reviews of `3319c3c` (brand), `2a3d634` (categories model) and `1ebbcee` (storefront rule)
+  reported no blocking findings; the single real gap they found — no test asserted the redirect is permanent —
+  was closed in `797f91e`, and the reviewer's own adversarial HTTP smoke on a production build matched the
+  writer's.
+- An earlier gap in the suite itself was fixed in `ab3e035`: two integration files compared global row counts
+  on the shared development database, which made the full run fail intermittently (3 of 7 baseline runs,
+  always `writes nothing when the requested stock does not exist`). Twelve consecutive runs were green
+  afterwards.
+- The verification debt is closed except the browser-only half: the real Cloudinary round trip is proven
+  (L3) and `/admin/pedidos/[code]` is proven (L2); the panel login, the cart interactions and the photo
+  downscale stay the owner's manual checklist against `npm run dev` (S3).
+- Nothing is pushed and no review authority was consumed; the native review stays postponed per the owner's
+  decision recorded in `odd/tasks/stage-2-admin.md` L7, and publication remains the last topic after every
+  stage.
