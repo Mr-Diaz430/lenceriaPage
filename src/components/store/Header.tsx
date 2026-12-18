@@ -3,17 +3,17 @@ import { CartButton } from "@/components/cart/CartButton";
 import { Container } from "@/components/ui/Container";
 import { SearchBar } from "@/components/store/SearchBar";
 import { SearchIcon } from "@/components/ui/icons";
-import { site } from "@/config/site";
 import { listCategories } from "@/lib/catalog";
+import { getSettings } from "@/lib/settings";
 
 export async function Header() {
-  const categories = await listCategories();
+  const [categories, settings] = await Promise.all([listCategories(), getSettings()]);
 
   return (
     <header className="sticky top-0 z-40 border-b border-line/60 bg-bone/85 backdrop-blur">
       <Container className="flex h-16 items-center gap-4">
         <Link href="/" className="font-display text-2xl whitespace-nowrap text-ink">
-          {site.name}
+          {settings.siteName}
         </Link>
 
         <nav aria-label="Categorías" className="ml-auto hidden items-center gap-6 text-sm md:flex">
