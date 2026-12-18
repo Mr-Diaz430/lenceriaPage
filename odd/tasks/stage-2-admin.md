@@ -144,3 +144,32 @@ The credential values are deliberately redacted here: they exist only in `.env.l
   already consume, so its Risk line names high-risk item 3.
 - **L3-g local database.** Docker Postgres via `compose.yml` remains the dev database; the panel is built and
   tested against it, and every migration must apply to a clean volume.
+
+### L4 — Stage 2 verification evidence (final tree)
+
+- `npm test` exit 0: 20 files, 194 tests, none skipped (the Postgres integration files ran against the
+  Docker database).
+- `npm run lint` exit 0, `npm run typecheck` exit 0, `npm run build` exit 0 — and the build succeeds with no
+  `CLOUDINARY_*` variable set, so a credential is never needed to build.
+- Route table: `○ /admin/login` static; every other route dynamic (`ƒ`), the whole storefront included.
+- HTTP smoke against the production build (`next start`, port 3123): storefront routes 200 (`/`,
+  `/buscar?q=corpino`, `/categoria/*`, `/producto/*`, `/carrito`, `/checkout`, `/quienes-somos`,
+  `/envios-y-cambios`); `/admin`, `/admin/productos`, `/admin/pedidos`, `/admin/estadisticas` and
+  `/admin/ajustes` return 307 to `/admin/login` without a session and 200 with a correctly signed cookie;
+  a tampered cookie still returns 307; `/admin/login` returns 200. `/admin/pedidos/<code>` was not exercised
+  because the local database held no order row at smoke time.
+- The independent verifier found A1 (the panel header read the static config, so a renamed shop kept the old
+  name), B2 (the README claimed an `.env.example` this repository does not ship) and A2 (no explicit
+  assertion that a sale leaves stock untouched). All three are fixed and their focused tests are green.
+- Not verifiable in this environment: the real Cloudinary round trip (upload acceptance, destroy, delivered
+  URL) because `.env.local` is denied to every agent, and the browser canvas downscale path, which has no
+  automated coverage. The shipping and returns copy still promises only WhatsApp coordination.
+
+### L5 — commits on `feat/stage-2-admin`
+
+Twelve work-unit commits, then this log entry: `a004d47` settings store, `06a64f5` spec, `2f83cd5` auth,
+`194819b` panel shell, `f282ea6` guided home, `95a0762` photos, `82b8342` products, `4dd5c18` orders,
+`fcbb286` stats, `dfa5bfe` settings editor, `36ca488` storefront WhatsApp, `6270ef9` agent rules file.
+The ~400-line slice guidance was exceeded by the database (1114), photos (1478), products (2041), orders
+(1130) and stats (883) units: each is one page plus its validated store and tests, so the boundaries follow
+units of behaviour rather than line counts. Nothing was pushed; publication stays a human decision (S9).
