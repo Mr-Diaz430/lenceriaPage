@@ -26,14 +26,14 @@ can be replaced in one place.
 
 | ID | Task | Specs | Route | Commit |
 | --- | --- | --- | --- | --- |
-| T1 | Scaffold Next.js + TypeScript + Tailwind, lint/format, env example, run docs | S7, S8 | inline | pending |
-| T2 | Drizzle schema, migration, provisional seed (categories, products, variants, settings) | S4, S5, S6 | inline | pending |
-| T3 | Design tokens from the provisional palette + reusable base components | S1, S4 | inline | pending |
-| T4 | Store layout, home, category listing with size filter | S1, S2 | inline | pending |
-| T5 | Product detail: gallery, size/color variants, availability | S2, S6 | inline | pending |
-| T6 | Cart: persisted client state, quantities, subtotal | S2 | inline | pending |
-| T7 | Checkout: server-validated order write + WhatsApp deep link + tests | S3, S6 | inline | pending |
-| T8 | Search, content pages, mobile polish, verification | S1, S2 | inline | pending |
+| T1 | Scaffold Next.js + TypeScript + Tailwind, lint, run docs | S7, S8 | inline | c744490 |
+| T2 | Drizzle schema, migration, provisional seed (categories, products, variants) | S4, S5, S6 | inline | e3b649d |
+| T3 | Design tokens from the provisional palette + reusable base components | S1, S4 | inline | 20722e7 |
+| T4 | Store layout, home, category listing with size filter | S1, S2 | inline | 3479df3 |
+| T5 | Product detail: gallery, size/color variants, availability | S2, S6 | worker | a2e1d82 |
+| T6 | Cart page: client state resolved server-side, quantities, subtotal | S2 | worker | a2e1d82 |
+| T7 | Checkout: server-validated order write + WhatsApp deep link + tests | S3, S6 | inline | ef7b0a6 |
+| T8 | Search, content pages (about, shipping), not-found | S1, S2 | inline | pending |
 
 ## Log
 
@@ -60,3 +60,9 @@ Mis decisiones: 1. usaremos el stack "A" - 2. Neon + Vercel (gratis y cero ops) 
 ```
 
 ### L3 — evidence and decisions during implementation
+
+- **L3-a settings table dropped.** The approved plan listed a settings table for the WhatsApp number, but Stage 1 has no consumer beyond the seed and no producer until the Stage 3 admin, so the number stays single-sourced in src/config/site.ts. The table arrives with its first real consumer.
+- **L3-b stock rule made explicit.** Checkout validates isActive && stock > 0 and rejects quantity > stock; it never decrements. Enforced before any write, proven by src/lib/orders.test.ts (fake seam) and src/lib/orders.integration.test.ts (row count unchanged).
+- **L3-c no configuration template file.** The harness safety policy blocked writing one, so the repo ships none: src/db/index.ts falls back to the Docker DSN and only throws when VERCEL is set without DATABASE_URL. Documented in README.
+- **L3-d verification found a real bug.** next start runs with NODE_ENV=production, which made the original DATABASE_URL guard break every local production build; fixed in b284728.
+- **L3-e local database.** Docker Postgres (compose.yml, db/user/password lenceria) is the documented dev database with npm run db:up / db:down. Migrations and seeds are reproducible from a clean volume.

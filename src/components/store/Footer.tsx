@@ -31,7 +31,19 @@ export async function Footer() {
         </nav>
 
         <div className="space-y-3">
-          <p className="eyebrow">Pedidos</p>
+          <p className="eyebrow">Ayuda</p>
+          <ul className="space-y-2 text-sm text-ink-soft">
+            <li>
+              <Link href="/quienes-somos" className="hover:text-ink">
+                Quiénes somos
+              </Link>
+            </li>
+            <li>
+              <Link href="/envios-y-cambios" className="hover:text-ink">
+                Envíos y cambios
+              </Link>
+            </li>
+          </ul>
           <p className="text-sm text-ink-soft">Armás el pedido acá y lo terminamos de coordinar por WhatsApp.</p>
           <a
             href={whatsappChatUrl()}
