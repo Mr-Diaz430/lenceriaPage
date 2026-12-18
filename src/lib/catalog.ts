@@ -1,0 +1,195 @@
+import { and, asc, count, desc, eq, gt, inArray, or, sql, type SQL } from "drizzle-orm";
+import { getDb } from "@/db";
+import {
+  categories,
+  productImages,
+  products,
+  variants,
+  type Category,
+  type Product,
+  type ProductImage,
+  type Variant,
+} from "@/db/schema";
+import { compareSizes, availableSizes, isSoldOut } from "@/lib/sizes";
+import { foldText, SQL_ACCENTS_FROM, SQL_ACCENTS_TO } from "@/lib/text";
+
+export type ProductSort = "novedades" | "precio-asc" | "precio-desc";
+
+export const PRODUCT_SORTS: Array<{ value: ProductSort; label: string }> = [
+  { value: "novedades", label: "Novedades" },
+  { value: "precio-asc", label: "Menor precio" },
+  { value: "precio-desc", label: "Mayor precio" },
+];
+
+export function isProductSort(value: string | undefined): value is ProductSort {
+  return PRODUCT_SORTS.some((sort) => sort.value === value);
+}
+
+export type CategorySummary = Category & { productCount: number };
+
+export type ProductSummary = {
+  slug: string;
+  name: string;
+  priceCents: number;
+  categoryName: string;
+  categorySlug: string;
+  image: { url: string; alt: string } | null;
+  sizes: string[];
+  soldOut: boolean;
+};
+
+export type ProductDetail = ProductSummary & {
+  description: string;
+  images: Array<{ url: string; alt: string }>;
+  variants: Variant[];
+};
+
+type ProductRow = Product & {
+  category: Category;
+  images: ProductImage[];
+  variants: Variant[];
+};
+
+const SORT_ORDER: Record<ProductSort, SQL[]> = {
+  novedades: [desc(products.createdAt), asc(products.name)],
+  "precio-asc": [asc(products.priceCents), asc(products.name)],
+  "precio-desc": [desc(products.priceCents), asc(products.name)],
+};
+
+function toSummary(row: ProductRow): ProductSummary {
+  const [image] = row.images;
+  return {
+    slug: row.slug,
+    name: row.name,
+    priceCents: row.priceCents,
+    categoryName: row.category.name,
+    categorySlug: row.category.slug,
+    image: image ? { url: image.url, alt: image.alt } : null,
+    sizes: availableSizes(row.variants),
+    soldOut: isSoldOut(row.variants),
+  };
+}
+
+export async function listCategories(): Promise<CategorySummary[]> {
+  const rows = await getDb()
+    .select({
+      id: categories.id,
+      slug: categories.slug,
+      name: categories.name,
+      position: categories.position,
+      productCount: count(products.id),
+    })
+    .from(categories)
+    .leftJoin(
+      products,
+      and(eq(products.categoryId, categories.id), eq(products.status, "active")),
+    )
+    .groupBy(categories.id)
+    .orderBy(asc(categories.position));
+
+  return rows;
+}
+
+export async function getCategoryBySlug(slug: string): Promise<Category | null> {
+  const row = await getDb().query.categories.findFirst({
+    where: eq(categories.slug, slug),
+  });
+  return row ?? null;
+}
+
+/** Every size a shopper can actually buy right now, for the filter row. */
+export async function listAvailableSizes(): Promise<string[]> {
+  const rows = await getDb()
+    .selectDistinct({ size: variants.size })
+    .from(variants)
+    .innerJoin(products, eq(variants.productId, products.id))
+    .where(
+      and(eq(products.status, "active"), eq(variants.isActive, true), gt(variants.stock, 0)),
+    );
+
+  return rows.map((row) => row.size).sort(compareSizes);
+}
+
+function sizeIsBuyable(sizes: string[]): SQL {
+  const db = getDb();
+  return inArray(
+    products.id,
+    db
+      .select({ id: variants.productId })
+      .from(variants)
+      .where(
+        and(
+          inArray(variants.size, sizes),
+          eq(variants.isActive, true),
+          gt(variants.stock, 0),
+        ),
+      ),
+  );
+}
+
+export async function listProducts(options: {
+  categoryId?: number;
+  sizes?: string[];
+  sort?: ProductSort;
+} = {}): Promise<ProductSummary[]> {
+  const filters: SQL[] = [eq(products.status, "active")];
+  if (options.categoryId !== undefined) filters.push(eq(products.categoryId, options.categoryId));
+  if (options.sizes?.length) filters.push(sizeIsBuyable(options.sizes));
+
+  const rows = await getDb().query.products.findMany({
+    where: and(...filters),
+    orderBy: SORT_ORDER[options.sort ?? "novedades"],
+    with: {
+      category: true,
+      images: { orderBy: [asc(productImages.position)], limit: 1 },
+      variants: true,
+    },
+  });
+
+  return rows.map(toSummary);
+}
+
+export async function getProductBySlug(slug: string): Promise<ProductDetail | null> {
+  const row = await getDb().query.products.findFirst({
+    where: and(eq(products.slug, slug), eq(products.status, "active")),
+    with: {
+      category: true,
+      images: { orderBy: [asc(productImages.position)] },
+      variants: true,
+    },
+  });
+
+  if (!row) return null;
+
+  return {
+    ...toSummary(row),
+    description: row.description,
+    images: row.images.map((image) => ({ url: image.url, alt: image.alt })),
+    variants: row.variants,
+  };
+}
+
+/** Searches name and description, ignoring accents and case on both sides. */
+export async function searchProducts(term: string): Promise<ProductSummary[]> {
+  const folded = foldText(term).trim();
+  if (!folded) return [];
+
+  const pattern = `%${folded}%`;
+  const sqlName = sql`lower(translate(${products.name}, ${SQL_ACCENTS_FROM}, ${SQL_ACCENTS_TO}))`;
+  const sqlDescription = sql`lower(translate(${products.description}, ${SQL_ACCENTS_FROM}, ${SQL_ACCENTS_TO}))`;
+
+  const rows = await getDb().query.products.findMany({
+    where: and(
+      eq(products.status, "active"),
+      or(sql`${sqlName} like ${pattern}`, sql`${sqlDescription} like ${pattern}`),
+    ),
+    orderBy: SORT_ORDER.novedades,
+    with: {
+      category: true,
+      images: { orderBy: [asc(productImages.position)], limit: 1 },
+      variants: true,
+    },
+  });
+
+  return rows.map(toSummary);
+}
