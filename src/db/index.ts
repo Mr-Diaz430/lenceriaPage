@@ -4,15 +4,20 @@ import * as schema from "./schema.ts";
 
 /**
  * Local development connection string, matching `compose.yml`.
- * Production always provides `DATABASE_URL` (Neon).
+ * Deployments always provide `DATABASE_URL` (Neon) from the platform.
  */
 const LOCAL_DEV_URL = "postgres://lenceria:lenceria@localhost:5432/lenceria";
+
+/** Running on Vercel (or any host that sets `VERCEL`): the local fallback is meaningless there. */
+function isDeployed(): boolean {
+  return Boolean(process.env.VERCEL);
+}
 
 export function databaseUrl(): string {
   const fromEnv = process.env.DATABASE_URL?.trim();
   if (fromEnv) return fromEnv;
-  if (process.env.NODE_ENV === "production") {
-    throw new Error("DATABASE_URL is required in production.");
+  if (isDeployed()) {
+    throw new Error("DATABASE_URL is required in a deployment.");
   }
   return LOCAL_DEV_URL;
 }
