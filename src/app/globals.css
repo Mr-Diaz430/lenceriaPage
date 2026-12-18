@@ -1,1 +1,67 @@
 @import "tailwindcss";
+
+/*
+ * Design tokens.
+ *
+ * Provisional palette (S4): pastel white, pastel pinks, gold, warm blacks and
+ * beige. Every colour, font and shadow the storefront uses comes from here so the
+ * real brand values replace them in one file.
+ */
+@theme {
+  --color-bone: #fdfbf8;
+  --color-cream: #f7f1ea;
+  --color-beige: #e9dfd3;
+  --color-sand: #d9c7ad;
+  --color-blush: #f8e7e8;
+  --color-rose: #e3bfc3;
+  --color-rose-deep: #c7999f;
+  --color-gold: #b08d57;
+  --color-gold-soft: #dcc7a3;
+  --color-ink: #1e1917;
+  --color-ink-soft: #574b45;
+  --color-line: #ebe1d7;
+
+  --font-display: var(--font-cormorant), georgia, serif;
+  --font-sans: var(--font-jost), ui-sans-serif, system-ui, sans-serif;
+
+  --shadow-soft: 0 18px 40px -28px rgb(30 25 23 / 0.35);
+}
+
+@layer base {
+  html {
+    scroll-behavior: smooth;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  body {
+    background-color: var(--color-bone);
+    color: var(--color-ink);
+    font-family: var(--font-sans);
+    -webkit-font-smoothing: antialiased;
+  }
+
+  h1,
+  h2,
+  h3 {
+    font-family: var(--font-display);
+    font-weight: 300;
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--color-gold);
+    outline-offset: 3px;
+  }
+
+  ::selection {
+    background-color: var(--color-blush);
+    color: var(--color-ink);
+  }
+}
+
+/* Small caps label used above headings ("Categorías", "Novedades"). */
+@utility eyebrow {
+  font-size: 0.6875rem;
+  letter-spacing: 0.22em;
+  text-transform: uppercase;
+  color: var(--color-gold);
+}
