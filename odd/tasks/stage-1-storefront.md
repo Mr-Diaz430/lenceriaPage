@@ -33,7 +33,7 @@ can be replaced in one place.
 | T5 | Product detail: gallery, size/color variants, availability | S2, S6 | worker | a2e1d82 |
 | T6 | Cart page: client state resolved server-side, quantities, subtotal | S2 | worker | a2e1d82 |
 | T7 | Checkout: server-validated order write + WhatsApp deep link + tests | S3, S6 | inline | ef7b0a6 |
-| T8 | Search, content pages (about, shipping), not-found | S1, S2 | inline | pending |
+| T8 | Search, content pages (about, shipping), not-found | S1, S2 | inline | cee3ae6 |
 
 ## Log
 
@@ -66,3 +66,11 @@ Mis decisiones: 1. usaremos el stack "A" - 2. Neon + Vercel (gratis y cero ops) 
 - **L3-c no configuration template file.** The harness safety policy blocked writing one, so the repo ships none: src/db/index.ts falls back to the Docker DSN and only throws when VERCEL is set without DATABASE_URL. Documented in README.
 - **L3-d verification found a real bug.** next start runs with NODE_ENV=production, which made the original DATABASE_URL guard break every local production build; fixed in b284728.
 - **L3-e local database.** Docker Postgres (compose.yml, db/user/password lenceria) is the documented dev database with npm run db:up / db:down. Migrations and seeds are reproducible from a clean volume.
+
+### L4 - Stage 1 verification evidence (final tree)
+
+- `npm run lint` exit 0, `npm run typecheck` exit 0.
+- `npm test` exit 0: 7 files, 40 tests, including 3 Postgres integration tests (order stored with the server price; rejected stock writes nothing; browser-sent prices ignored).
+- `npm run build` exit 0: every storefront route dynamic (fresh stock and prices), no build-time database needed.
+- HTTP smoke against the production build: home 200 with 8 products, category 200 with 3, product page price 24.900 and numeric sizes, `/buscar?q=corpino` returns 4 accent-insensitive matches, /carrito /checkout 200, order page 200 with total 49.800 and the wa.me link for the provisional number, unknown order 404, unknown route 404, zero server errors.
+- Not verified by HTTP (needs a browser): adding to the cart, header badge, stepper, sold-out chip states, gallery thumbnails, cart-to-checkout submit round trip.
