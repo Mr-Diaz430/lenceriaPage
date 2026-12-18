@@ -32,6 +32,20 @@ describe("isSlugClaimed", () => {
     expect(isSlugClaimed("pijamas", claims)).toBe(false);
     expect(isSlugClaimed("conjuntos", [])).toBe(false);
   });
+
+  it("lets the owning category reclaim its slug while still refusing a foreign claim", () => {
+    const claims = [
+      { slug: "conjuntos", categoryId: 1 },
+      { slug: "corpinos", categoryId: 2 },
+    ];
+
+    // The same category may take back a slug it once held...
+    expect(isSlugClaimed("conjuntos", claims, 1)).toBe(false);
+    expect(isSlugClaimed("corpinos", claims, 2)).toBe(false);
+    // ...but another category never can, current or historical.
+    expect(isSlugClaimed("conjuntos", claims, 2)).toBe(true);
+    expect(isSlugClaimed("conjuntos", claims)).toBe(true);
+  });
 });
 
 describe("resolveSlug", () => {

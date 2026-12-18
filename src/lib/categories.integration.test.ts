@@ -126,15 +126,75 @@ describe.skipIf(!databaseReady)("categories against the database", () => {
     expect(reuseHistory.ok).toBe(false);
     expect(await storedCounts()).toEqual(afterMove);
 
-    // ...and the owner cannot move back onto its own old slug either.
-    const back = await store.rename(ownerId, { name: "Dueña", slug: claimed });
-    expect(back.ok).toBe(false);
+    // ...nor can another category rename onto the owner's historical slug.
+    const intoHistory = await store.rename(otherId, { name: "Otra", slug: claimed });
+    expect(intoHistory.ok).toBe(false);
+    if (!intoHistory.ok) expect(intoHistory.errors.slug).toBeTruthy();
     expect(await storedCounts()).toEqual(afterMove);
 
     // The rejected rename left the current slug exactly where it was.
     const resolution = await store.resolve(later);
     expect(resolution.kind).toBe("current");
     if (resolution.kind === "current") expect(resolution.category.id).toBe(ownerId);
+  });
+
+  it("lets a category rename back onto its own former slug, moving it out of history", async () => {
+    const store = createCategoryStore(getDb());
+    const firstSlug = uniqueSlug("cat-ida");
+    const secondSlug = uniqueSlug("cat-vuelta");
+    const { id } = await createCategory(store, "Ida", firstSlug);
+
+    const away = await store.rename(id, { name: "Vuelta", slug: secondSlug });
+    expect(away.ok).toBe(true);
+    const afterFirstRename = await storedCounts();
+
+    // Coming back takes the slug out of history and puts it back as current.
+    const back = await store.rename(id, { name: "Ida otra vez", slug: firstSlug });
+    expect(back.ok).toBe(true);
+
+    const current = await store.resolve(firstSlug);
+    expect(current.kind).toBe("current");
+    if (current.kind === "current") expect(current.category.id).toBe(id);
+
+    // The reclaimed slug is gone from history; the replaced one took its place.
+    const history = await getDb()
+      .select({ slug: categorySlugs.slug })
+      .from(categorySlugs)
+      .where(eq(categorySlugs.categoryId, id));
+    expect(history.map((row) => row.slug)).toEqual([secondSlug]);
+    const redirected = await store.resolve(secondSlug);
+    expect(redirected.kind).toBe("redirect");
+    if (redirected.kind === "redirect") expect(redirected.toSlug).toBe(firstSlug);
+
+    // One history row out, one in: nothing accumulated.
+    expect(await storedCounts()).toEqual(afterFirstRename);
+  });
+
+  it("reports the slug error when a wrapped unique violation aborts the rename transaction", async () => {
+    const store = createCategoryStore(getDb());
+    const ownerSlug = uniqueSlug("cat-duenio");
+    const otherSlug = uniqueSlug("cat-otra");
+    const { id: ownerId } = await createCategory(store, "Dueña", ownerSlug);
+    const { id: otherId } = await createCategory(store, "Otra", otherSlug);
+
+    // Simulates the losing side of a race: another category already stored the
+    // owner's current slug as history, so the rename's history insert collides
+    // inside the transaction and Drizzle wraps the Postgres error.
+    await getDb().insert(categorySlugs).values({ categoryId: otherId, slug: ownerSlug });
+
+    const beforeWrite = await storedCounts();
+    const target = uniqueSlug("cat-destino");
+    const raced = await store.rename(ownerId, { name: "Dueña", slug: target });
+
+    expect(raced.ok).toBe(false);
+    if (!raced.ok) {
+      // The wrapped Postgres error is still recognised as a slug clash...
+      expect(raced.errors.slug).toBeTruthy();
+      // ...not demoted to the generic form error.
+      expect(raced.errors.form).toBeUndefined();
+    }
+    // The aborted transaction left every row exactly as it was.
+    expect(await storedCounts()).toEqual(beforeWrite);
   });
 
   it("hides an archived category from the default list while keeping its products' category, then restores it", async () => {

@@ -19,7 +19,9 @@ import { slugify } from "@/lib/admin-products";
  * Slug ownership rule (S2), so a 301 never guesses: a slug belongs to exactly one
  * category, ever. Before a create or rename writes anything, the requested slug
  * is checked against both `categories.slug` (current) and `category_slugs.slug`
- * (history); a slug claimed by any row is rejected and no stored row changes.
+ * (history); a claim held by another category is rejected and no stored row
+ * changes. The same category may take back a slug it once held: that history row
+ * already points at it, so the 301 target stays unambiguous.
  */
 
 /** Category slugs live in a `varchar(64)` column. */
@@ -53,12 +55,20 @@ export function categorySlug(value: string): string {
 }
 
 /**
- * True when `slug` is already claimed by a category, in its current value or in
- * its history. The store calls it with the rows it found for that slug, so a
- * rejected create or rename writes nothing.
+ * True when `slug` is claimed by a category other than `reclaimByCategoryId`,
+ * in its current value or in its history. The same category may reclaim a slug
+ * it once held, so passing its id lets that single claim through; every other
+ * claim still rejects. The store calls it with the rows it found for that slug,
+ * so a rejected create or rename writes nothing.
  */
-export function isSlugClaimed(slug: string, claims: readonly SlugClaim[]): boolean {
-  return claims.some((claim) => claim.slug === slug);
+export function isSlugClaimed(
+  slug: string,
+  claims: readonly SlugClaim[],
+  reclaimByCategoryId?: number,
+): boolean {
+  return claims.some(
+    (claim) => claim.slug === slug && claim.categoryId !== reclaimByCategoryId,
+  );
 }
 
 /**
@@ -126,12 +136,16 @@ export type CategoryStore = {
 };
 
 function isUniqueViolation(error: unknown): boolean {
-  return (
-    typeof error === "object" &&
-    error !== null &&
-    "code" in error &&
-    (error as { code?: unknown }).code === POSTGRES_UNIQUE_VIOLATION
-  );
+  // Drizzle wraps a driver error in `DrizzleQueryError` (a transaction nests
+  // it), so the Postgres code can live on `cause` instead of the top level.
+  let current: unknown = error;
+  while (typeof current === "object" && current !== null) {
+    if ("code" in current && (current as { code?: unknown }).code === POSTGRES_UNIQUE_VIOLATION) {
+      return true;
+    }
+    current = "cause" in current ? (current as { cause?: unknown }).cause : undefined;
+  }
+  return false;
 }
 
 /** Every row that already claims `slug`, current and historical. */
@@ -223,12 +237,17 @@ export function createCategoryStore(db: Database): CategoryStore {
         return { ok: true };
       }
 
-      if (isSlugClaimed(slug, await claimsFor(db, slug))) {
+      if (isSlugClaimed(slug, await claimsFor(db, slug), id)) {
         return { ok: false, errors: { slug: SLUG_TAKEN } };
       }
 
       try {
         await db.transaction(async (tx) => {
+          // A slug this category once held moves back out of history, so the
+          // current one can take over without leaving a duplicate claim behind.
+          await tx
+            .delete(categorySlugs)
+            .where(and(eq(categorySlugs.categoryId, id), eq(categorySlugs.slug, slug)));
           // The replaced slug becomes history before the new one takes over.
           await tx.insert(categorySlugs).values({ categoryId: id, slug: existing.slug });
           await tx.update(categories).set({ name, slug }).where(eq(categories.id, id));
