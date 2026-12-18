@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="900" height="1200" viewBox="0 0 900 1200" role="img" aria-label="Pijama de satén Beige">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#F1EBE7"/>
+      <stop offset="1" stop-color="#CBC0BA"/>
+    </linearGradient>
+  </defs>
+  <rect width="900" height="1200" fill="url(#bg)"/>
+  <path d="M340.8 620 l50.4 -33.6 q58.8 42 117.6 0 l50.4 33.6 q42 42 29.4 75.6 l-37.8 33.6 l-21 -79.8 l-13.44 126 q-63.839999999999996 31.919999999999998 -131.04 0 l-13.44 -126 l-21 79.8 l-37.8 -33.6 q-12.6 -33.6 29.4 -75.6 z" fill="rgba(255,255,255,0.5)" stroke="rgba(176,141,87,0.5)" stroke-width="2" />
+  <text x="450" y="965" text-anchor="middle" font-family="Georgia, serif" font-size="40" fill="#6F564C">Pijama de satén Beige</text>
+  <text x="450" y="1015" text-anchor="middle" font-family="Georgia, serif" font-size="20" letter-spacing="5" fill="#B08D57">FOTO PROVISORIA</text>
+</svg>

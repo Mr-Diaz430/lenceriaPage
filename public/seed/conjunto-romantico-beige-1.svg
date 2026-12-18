@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="900" height="1200" viewBox="0 0 900 1200" role="img" aria-label="Conjunto romántico Beige">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#FBF6EE"/>
+      <stop offset="1" stop-color="#DCC4A0"/>
+    </linearGradient>
+  </defs>
+  <rect width="900" height="1200" fill="url(#bg)"/>
+  <path d="M320 620 l60 -40 q70 50 140 0 l60 40 q50 50 35 90 l-45 40 l-25 -95 l-16 150 q-76 38 -156 0 l-16 -150 l-25 95 l-45 -40 q-15 -40 35 -90 z" fill="rgba(255,255,255,0.5)" stroke="rgba(176,141,87,0.5)" stroke-width="2" />
+  <text x="450" y="965" text-anchor="middle" font-family="Georgia, serif" font-size="40" fill="#6F564C">Conjunto romántico Beige</text>
+  <text x="450" y="1015" text-anchor="middle" font-family="Georgia, serif" font-size="20" letter-spacing="5" fill="#B08D57">FOTO PROVISORIA</text>
+</svg>
