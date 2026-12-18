@@ -32,6 +32,7 @@ yarn-error.log*
 
 # environment files stay out of the repository
 .env*
+.env.local*
 
 # vercel
 .vercel
