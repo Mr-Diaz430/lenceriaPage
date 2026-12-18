@@ -28,7 +28,32 @@ export const categories = pgTable("categories", {
   slug: varchar("slug", { length: 64 }).notNull().unique(),
   name: varchar("name", { length: 80 }).notNull(),
   position: integer("position").notNull().default(0),
+  /**
+   * S1: a category is archived, never deleted. `null` while visible; the
+   * timestamp records when it was hidden so the panel can show it. Products keep
+   * their `category_id` and the row keeps existing.
+   */
+  archivedAt: timestamp("archived_at", { withTimezone: true }),
 });
+
+/**
+ * S2: every slug a category has ever had stays resolvable. The current slug lives
+ * in `categories.slug`; each slug replaced by a rename is kept here so
+ * `/categoria/<old-slug>` can answer 301 to the current one. The unique
+ * constraint keeps one history row per slug, and the store refuses a slug already
+ * claimed by any current or historical row, so a 301 never has to guess.
+ */
+export const categorySlugs = pgTable(
+  "category_slugs",
+  {
+    id: serial("id").primaryKey(),
+    categoryId: integer("category_id")
+      .notNull()
+      .references(() => categories.id, { onDelete: "cascade" }),
+    slug: varchar("slug", { length: 64 }).notNull().unique(),
+  },
+  (table) => [index("category_slugs_category_idx").on(table.categoryId)],
+);
 
 export const products = pgTable(
   "products",
@@ -146,6 +171,14 @@ export const orderItems = pgTable(
 
 export const categoriesRelations = relations(categories, ({ many }) => ({
   products: many(products),
+  slugs: many(categorySlugs),
+}));
+
+export const categorySlugsRelations = relations(categorySlugs, ({ one }) => ({
+  category: one(categories, {
+    fields: [categorySlugs.categoryId],
+    references: [categories.id],
+  }),
 }));
 
 export const productsRelations = relations(products, ({ one, many }) => ({
@@ -183,6 +216,7 @@ export const orderItemsRelations = relations(orderItems, ({ one }) => ({
 }));
 
 export type Category = typeof categories.$inferSelect;
+export type CategorySlug = typeof categorySlugs.$inferSelect;
 export type Product = typeof products.$inferSelect;
 export type ProductImage = typeof productImages.$inferSelect;
 export type Setting = typeof settings.$inferSelect;

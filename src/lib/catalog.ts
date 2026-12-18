@@ -77,6 +77,7 @@ export async function listCategories(): Promise<CategorySummary[]> {
       slug: categories.slug,
       name: categories.name,
       position: categories.position,
+      archivedAt: categories.archivedAt,
       productCount: count(products.id),
     })
     .from(categories)

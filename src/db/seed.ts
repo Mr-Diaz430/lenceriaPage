@@ -12,7 +12,7 @@
  * file without a transpiler.
  */
 import { closeDb, getDb } from "./index.ts";
-import { categories, productImages, products, variants } from "./schema.ts";
+import { categories, categorySlugs, productImages, products, variants } from "./schema.ts";
 
 type SeedProduct = {
   slug: string;
@@ -177,6 +177,9 @@ async function seed(): Promise<void> {
     await tx.delete(variants);
     await tx.delete(productImages);
     await tx.delete(products);
+    // Prior slugs reference the categories; clear them before the categories
+    // themselves so the reset stays a plain delete cascade order.
+    await tx.delete(categorySlugs);
     await tx.delete(categories);
 
     const insertedCategories = await tx

@@ -15,6 +15,13 @@
       "when": 1797589623661,
       "tag": "0001_slimy_bloodaxe",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1797598411311,
+      "tag": "0002_new_johnny_blaze",
+      "breakpoints": true
     }
   ]
 }
