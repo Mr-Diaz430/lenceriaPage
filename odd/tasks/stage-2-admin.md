@@ -173,3 +173,30 @@ Twelve work-unit commits, then this log entry: `a004d47` settings store, `06a64f
 The ~400-line slice guidance was exceeded by the database (1114), photos (1478), products (2041), orders
 (1130) and stats (883) units: each is one page plus its validated store and tests, so the boundaries follow
 units of behaviour rather than line counts. Nothing was pushed; publication stays a human decision (S9).
+
+### L6 — handoff state (Stage 2 closed, native review blocked)
+
+Stage 2 is implemented, verified and committed on `feat/stage-2-admin` (14 commits on top of
+`feat/stage-1-storefront`, working tree clean, nothing pushed). What stays open, in order:
+
+1. **`.env.local` does not exist.** The harness denies every agent access to `.env*` paths, so the owner
+   creates it: the three Cloudinary values plus the two panel values printed by `npm run admin:credentials`.
+   Until then the real Cloudinary round trip (upload acceptance, destroy, delivered URL) and the browser
+   canvas downscale path are unverified, and `buildImageUrl`/the signature helper throw at runtime.
+2. **The native review cannot start.** It stopped twice on this stage: first `lens_context_budget_exceeded`
+   for the whole-stage candidate (8.146 lines), then a Pi host relay configuration failure —
+   `no model is configured for review-risk` (routing source: frozen session profile). Lineage
+   `review-9eaa7bd84db12d7b` is open with no mutation; the narrowed candidate is the auth commit
+   `2f83cd5` alone (8 paths, baseRef `06a64f56ed6fb66a91312c25f0a931aafce21e72`). To resume: assign models to
+   `review-risk` and `review-resilience` (probably effective only in a fresh session, because the profile is
+   frozen), check out `2f83cd5`, then follow a fresh STATUS for that lineage. The photos commit `95a0762`
+   gets the same treatment afterwards (parent `82b8342`).
+3. **Publication is a human decision.** Push, pull request and the Neon + Vercel deployment were deferred
+   (S9). `feat/stage-2-admin` branches off `feat/stage-1-storefront`, which is still unmerged, so publishing
+   needs both stages sequenced.
+4. **Deferred product questions** stay in the Stage 1 registry: category management, legal data, the
+   definitive shipping and returns policy, and the final logo.
+
+Operational notes for whoever picks this up: never delete the session `TMPDIR` root even when cleaning
+verifier scratch (it broke subagent launching with `ENOENT: mkdtemp` until recreated), and parallel writers
+whose surfaces both live under `src/app` are rejected by the harness — panel work runs sequentially.
