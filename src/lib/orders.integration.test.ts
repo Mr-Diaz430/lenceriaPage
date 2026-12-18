@@ -84,6 +84,30 @@ describe.skipIf(!databaseReady)("orders against the database", () => {
     expect(saved?.items[0]?.unitPriceCents).toBe(variant.priceCents);
   });
 
+  it("keeps the variant stock untouched after an order", async () => {
+    const variant = await firstBuyableVariant();
+    expect(variant, "the development seed must provide a buyable variant").not.toBeNull();
+    if (!variant) return;
+
+    const result = await createOrder({
+      customerName: "Prueba Integración",
+      customerPhone: "381 472 8682",
+      notes: "pedido de prueba automática",
+      lines: [{ variantId: variant.id, quantity: 1 }],
+    });
+
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    createdCodes.push(result.code);
+
+    const [after] = await getDb()
+      .select({ stock: variants.stock })
+      .from(variants)
+      .where(eq(variants.id, variant.id));
+
+    expect(after?.stock).toBe(variant.stock);
+  });
+
   it("writes nothing when the requested stock does not exist", async () => {
     const variant = await firstBuyableVariant();
     if (!variant) return;
