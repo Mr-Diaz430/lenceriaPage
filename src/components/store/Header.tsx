@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { CartButton } from "@/components/cart/CartButton";
 import { Container } from "@/components/ui/Container";
 import { SearchBar } from "@/components/store/SearchBar";
 import { SearchIcon } from "@/components/ui/icons";
@@ -36,6 +37,7 @@ export async function Header() {
           >
             <SearchIcon className="size-5" />
           </Link>
+          <CartButton />
         </div>
       </Container>
 
