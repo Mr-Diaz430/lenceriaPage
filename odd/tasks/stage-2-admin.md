@@ -200,3 +200,14 @@ Stage 2 is implemented, verified and committed on `feat/stage-2-admin` (14 commi
 Operational notes for whoever picks this up: never delete the session `TMPDIR` root even when cleaning
 verifier scratch (it broke subagent launching with `ENOENT: mkdtemp` until recreated), and parallel writers
 whose surfaces both live under `src/app` are rejected by the harness — panel work runs sequentially.
+
+### L7 — env wiring verified; Cloudinary upload blocked on the key role
+
+- With `.env.local` present (owner-created; every agent path to `.env*` stays denied) the Stage 2 environment was verified without reading any secret value.
+- Variables present by name: `CLOUDINARY_CLOUD_NAME`, `CLOUDINARY_API_KEY`, `CLOUDINARY_API_SECRET`, `ADMIN_PASSWORD_HASH`, `ADMIN_SESSION_SECRET`.
+- Cloudinary credentials are valid: Admin API `resources/image` and `/ping` return 200 for cloud `dy0wtiovp`. A signed direct upload still fails `403 [prodenv:...] missing permissions (actions=["create"])`, with and without `folder`, so the API key carries a role without upload permission: Cloudinary's Roles and Permissions require the **Master Admin** role for that key. Owner action pending, so the real upload → delivered URL → signed destroy round trip stays unverified, as does the browser canvas downscale.
+- Panel auth wiring verified: `ADMIN_PASSWORD_HASH` is a complete scrypt hash (6 fields), `ADMIN_SESSION_SECRET` is present, a token minted by `createSessionToken` is accepted by `verifySession` and a tampered token is rejected.
+- Production build exit 0 with the same route table as L4. HTTP smoke on a fresh `next start` (port 3125): storefront and `/admin/login` return 200; `/admin`, `/admin/productos`, `/admin/pedidos`, `/admin/estadisticas` and `/admin/ajustes` return 307 without a cookie, 200 with a correctly signed cookie, and 307 with a tampered one.
+- The first smoke attempt reported 307 everywhere because a stale `next start` from the previous session still held port 3123 (`EADDRINUSE`) and answered the requests; that process was killed and the smoke repeated clean.
+- The real login POST (a server action, not addressable over raw HTTP) is left to the owner in a browser against `npm run dev`.
+- Owner decisions recorded here: the native review of `2f83cd5` (auth) and `95a0762` (photos) is **postponed, not dropped** (still blocked on models configured for `review-risk`/`review-resilience`, and still pending); publication (push, PR, Neon + Vercel) is the **last** topic, handled only after every development stage closes; commit `7064422` records the owner's `.gitignore` addition of `.env.local*`.
