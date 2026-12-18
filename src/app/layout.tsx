@@ -1,6 +1,8 @@
 import type { Metadata } from "next";
 import { Cormorant_Garamond, Jost } from "next/font/google";
 import { site } from "@/config/site";
+import { getSettings } from "@/lib/settings";
+import { buildSiteMetadata } from "@/lib/site-metadata";
 import "./globals.css";
 
 const displayFont = Cormorant_Garamond({
@@ -17,13 +19,14 @@ const sansFont = Jost({
   display: "swap",
 });
 
-export const metadata: Metadata = {
-  title: {
-    default: `${site.name} — ${site.tagline}`,
-    template: `%s — ${site.name}`,
-  },
-  description: site.description,
-};
+/**
+ * The shop name is editable from the admin panel, so the root metadata reads
+ * the settings store per request (S4) instead of the static `site.name`. The
+ * title template and description keep the same meaning as before.
+ */
+export async function generateMetadata(): Promise<Metadata> {
+  return buildSiteMetadata(await getSettings());
+}
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
