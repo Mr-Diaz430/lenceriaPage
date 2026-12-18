@@ -45,10 +45,10 @@ Commits are deferred to closure (Stage 2 S9); the Commit column stays empty unti
 | ID | Task | Specs | Route | Commit |
 | --- | --- | --- | --- | --- |
 | T1 | Verification debt closure: Cloudinary signed upload → delivered URL → signed destroy against the owner's real `.env.local`; `/admin/pedidos/[code]` smoke with a real order; manual browser checklist written in this document and executed by the owner (cart add/stepper/badge, photo downscale, panel login). The Cloudinary half stays blocked until the API key carries the Master Admin role (see `odd/tasks/stage-2-admin.md` L7). | S5, S3 | worker | |
-| T2 | Placeholder icon + editable metadata: `src/app/icon.*`, apple icon, header/footer consistency, `generateMetadata` reading the shop name from settings, and a test asserting the metadata source. There is no `src/app/icon.*`, favicon or opengraph image today, so the file is new; the metadata reads the existing `site.name` value through `SETTINGS_KEYS`, whose merge contract is consumed by the settings tests, so any new key would touch that contract (`src/lib/settings.ts` today holds name/whatsapp/about/shipping). | S4 | worker | |
-| T3 | Categories data model: `categories` table with archive flag and prior-slug history, migration, seed compatibility (the four seeded categories conjuntos, corpiños, bombachas, pijamas in `src/db/seed.ts`), store functions. | S1, S2 | worker | |
-| T4 | Category admin panel: `/admin/categorias` list, create, rename, archive/unarchive, reorder, with server actions following the existing panel conventions. The panel only selects the seeded categories today (`src/components/admin/ProductForm.tsx`); this task turns that read-only select into managed data. | S1, S2 | worker | |
-| T5 | Storefront category behaviour: archived categories disappear from nav, home and search; `/categoria/<old-slug>` answers a 301 to the current slug; an archived category page does not list products. | S1, S2 | worker | |
+| T2 | Placeholder icon + editable metadata: `src/app/icon.*`, apple icon, header/footer consistency, `generateMetadata` reading the shop name from settings, and a test asserting the metadata source. There is no `src/app/icon.*`, favicon or opengraph image today, so the file is new; the metadata reads the existing `site.name` value through `SETTINGS_KEYS`, whose merge contract is consumed by the settings tests, so any new key would touch that contract (`src/lib/settings.ts` today holds name/whatsapp/about/shipping). | S4 | worker | 3319c3c |
+| T3 | Categories data model: `categories` table with archive flag and prior-slug history, migration, seed compatibility (the four seeded categories conjuntos, corpiños, bombachas, pijamas in `src/db/seed.ts`), store functions. | S1, S2 | worker | 2a3d634, 51c3086 |
+| T4 | Category admin panel: `/admin/categorias` list, create, rename, archive/unarchive, reorder, with server actions following the existing panel conventions. The panel only selects the seeded categories today (`src/components/admin/ProductForm.tsx`); this task turns that read-only select into managed data. | S1, S2 | worker | 26b0223 |
+| T5 | Storefront category behaviour: archived categories disappear from nav, home and search; `/categoria/<old-slug>` answers a 301 to the current slug; an archived category page does not list products. | S1, S2 | worker | 1ebbcee |
 | T6 | Stage 3 verification: lint, typecheck, tests, build and an HTTP smoke of the new routes. | S1-S5 | verifier | |
 
 Manual browser checklist (S3, written here and executed by the owner against `npm run dev`): cart
@@ -103,3 +103,48 @@ The scope decision was taken from a documented mapping of `odd/tasks/stage-1-sto
 - Both smoke assets were destroyed, so the account holds no leftover test image.
 - Remaining debt after this entry: the browser canvas downscale and the cart interaction flows, both covered
   by the manual checklist in this document (S3) and neither requiring a dependency.
+
+### L4 — the category panel (T4)
+
+- `/admin/categorias` lists every category in public order, archived ones included, each with its product
+  count; the owner can create, rename (name and public slug), archive, unarchive and move a category up or
+  down.
+- There is no delete control anywhere: the panel copy states that archiving hides a category from the shop
+  while it and its products stay (S1).
+- Five new server actions, each calling the same session guard as the existing admin actions as its first
+  statement; an independent review confirmed the guard precedes every store call and every revalidation.
+- Categorías joined `ADMIN_NAV` as its fifth declared-once section and `src/lib/admin-nav.test.ts` still
+  asserts the exact ordered list.
+- Tests pin create, rename, archive (hidden from the storefront list, product still attached), unarchive,
+  reorder and a rejected slug leaving rows unchanged; the panel suite runs inside rolled-back transactions
+  so it never disturbs the shared development database.
+
+### L5 — the storefront rule and the owner's reversal (T5)
+
+- Owner decision of 2026-12-18, verbatim answer to "¿Qué debe pasar cuando archivás una categoría?":
+  "Productos siguen accesibles".
+- Rule implemented: header nav, footer and home list only live categories; an archived category keeps serving
+  its own page and listing its products; those products stay in the catalogue, in search and on their product
+  page. Archiving stops promoting, it does not break links or pull products out of the shop.
+- A renamed category's old slug answers a permanent redirect to the current slug; a slug nobody ever owned
+  answers not-found.
+- Deviation recorded honestly: S2 was frozen as a 301, but Next.js 16's `permanentRedirect` from a Server
+  Component serves **308** (documented in the installed Next docs), which browsers and crawlers treat as
+  permanent; a literal 301 would need a Route Handler or proxy outside the task's surfaces. The observed HTTP
+  codes on a production build with a clean, free port were: current slug 200; renamed old slug 308 with the
+  correct `location`; archived category page 200 and listing its product; archived-category product page 200;
+  unknown slug 404. Home had no link to the archived category and search found its products.
+- Consequence the owner should know: an archived category's page stays indexable (no de-index signal),
+  because the page keeps serving; the archived category's name can still appear as the product card's
+  category label.
+
+### L6 — the suite was occasionally red and is now stable (T6)
+
+- Before this stage's closure the full suite failed intermittently, independently of the new work:
+  `orders.integration.test.ts > writes nothing when the requested stock does not exist` compared a global
+  `orders` row count while sibling integration files committed their own rows to the same development
+  database. Observed 3 failures in 7 sequential runs, always that test (`expected 6 to be 5`).
+- Fixed in `ab3e035` with no assertion weakened: each database test runs on a private connection at
+  REPEATABLE READ inside a transaction that always rolls back, so a count cannot move under concurrent
+  commits. Twelve consecutive full-suite runs were green afterwards (24 files, 217 tests; the suite reached
+  25 files and 220 tests once T5's tests landed).
