@@ -85,3 +85,21 @@ The scope decision was taken from a documented mapping of `odd/tasks/stage-1-sto
 - Remaining debt after this entry: the real Cloudinary upload → delivered URL → signed destroy round trip
   (blocked until the API key carries the Master Admin role, see `odd/tasks/stage-2-admin.md` L7), the browser
   canvas downscale and the cart interaction flows (both covered by the manual checklist in this document, S3).
+
+### L3 — the Cloudinary round trip is proven (second debt item)
+
+- The owner set the Cloudinary API key to the Master Admin role, which cleared the `403 missing permissions
+  (actions=["create"])` block recorded in `odd/tasks/stage-2-admin.md` L7.
+- The full round trip was exercised against the owner's real `.env.local` from a child process (`tsx
+  --env-file`), printing only pass/fail and public ids: signature minted (`cloud=dy0wtiovp`, `folder=productos`,
+  40-char signature); signed direct upload `200` with `public_id` under `productos/`; the delivered URL built
+  by `buildImageUrl` (`f_auto,q_auto,w_1200,c_limit`) answered `200` with `image/png`; the signed destroy was
+  accepted (`{"result":"ok"}`); and the Cloudinary Admin API then listed the public id as absent
+  (`resources: []`).
+- One honest caveat, documented so nobody reads it as a bug: after a destroy, the untransformed delivery URL
+  may still be served for a while from Cloudinary's CDN cache (one of the two smoke assets still answered
+  `200` while the Admin API already proved it deleted, and the transformed URL answered `404`). The panel's
+  best-effort destroy is unaffected; forcing CDN invalidation is not part of this project.
+- Both smoke assets were destroyed, so the account holds no leftover test image.
+- Remaining debt after this entry: the browser canvas downscale and the cart interaction flows, both covered
+  by the manual checklist in this document (S3) and neither requiring a dependency.
