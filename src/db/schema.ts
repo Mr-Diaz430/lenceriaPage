@@ -59,11 +59,24 @@ export const productImages = pgTable(
       .notNull()
       .references(() => products.id, { onDelete: "cascade" }),
     url: text("url").notNull(),
+    /** Cloudinary identifier (`public_id`) so a photo can be deleted or re-optimized. */
+    publicId: varchar("public_id", { length: 200 }),
     alt: varchar("alt", { length: 160 }).notNull().default(""),
     position: integer("position").notNull().default(0),
   },
   (table) => [index("product_images_product_idx").on(table.productId)],
 );
+
+/**
+ * Editable site data as key/value rows (L3-d). The storefront reads them and
+ * falls back to `src/config/site.ts` whenever a row is still missing, so the
+ * site never breaks while the owner has not edited a value yet.
+ */
+export const settings = pgTable("settings", {
+  key: varchar("key", { length: 64 }).primaryKey(),
+  value: text("value").notNull(),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+});
 
 /**
  * One buyable unit: a size plus an optional color. `color` is null when the
@@ -172,6 +185,7 @@ export const orderItemsRelations = relations(orderItems, ({ one }) => ({
 export type Category = typeof categories.$inferSelect;
 export type Product = typeof products.$inferSelect;
 export type ProductImage = typeof productImages.$inferSelect;
+export type Setting = typeof settings.$inferSelect;
 export type Variant = typeof variants.$inferSelect;
 export type Order = typeof orders.$inferSelect;
 export type OrderItem = typeof orderItems.$inferSelect;
