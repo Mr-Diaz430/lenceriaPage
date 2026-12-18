@@ -23,6 +23,16 @@ function BoxIcon({ className }: IconProps) {
   );
 }
 
+/** A price tag: how the products are grouped into categories. */
+function TagIcon({ className }: IconProps) {
+  return (
+    <svg viewBox="0 0 24 24" {...SVG} className={className}>
+      <path d="M11.6 4H20v8.4l-7.5 7.5a1.4 1.4 0 0 1-2 0l-6.4-6.4a1.4 1.4 0 0 1 0-2Z" />
+      <circle cx="15.8" cy="8.2" r="1.2" />
+    </svg>
+  );
+}
+
 /** Rising bars: how the month is going. */
 function ChartIcon({ className }: IconProps) {
   return (
@@ -36,6 +46,7 @@ function ChartIcon({ className }: IconProps) {
 /** Each navigation icon name resolves to one drawing; the map keeps it exhaustive. */
 const ICONS: Record<AdminNavIconName, ComponentType<IconProps>> = {
   productos: BoxIcon,
+  categorias: TagIcon,
   pedidos: BagIcon,
   mes: ChartIcon,
 };

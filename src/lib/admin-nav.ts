@@ -10,7 +10,7 @@
  */
 
 /** The line icons the panel ships; `AdminNavIcon` maps each one to a drawing. */
-export const ADMIN_NAV_ICONS = ["productos", "pedidos", "mes"] as const;
+export const ADMIN_NAV_ICONS = ["productos", "categorias", "pedidos", "mes"] as const;
 
 export type AdminNavIconName = (typeof ADMIN_NAV_ICONS)[number];
 
@@ -25,13 +25,19 @@ export type AdminNavItem = {
   icon: AdminNavIconName;
 };
 
-/** The four things the owner can do, in the order she meets them (T3, T7). */
+/** The five things the owner can do, in the order she meets them (T3, T4, T7). */
 export const ADMIN_NAV: readonly AdminNavItem[] = [
   {
     href: "/admin/productos",
     label: "Productos y stock",
     description: "Cargá o editá tus productos, sus fotos, precios y talles.",
     icon: "productos",
+  },
+  {
+    href: "/admin/categorias",
+    label: "Categorías",
+    description: "Creá y ordená las categorías de tu tienda. Para sacar una, se archiva.",
+    icon: "categorias",
   },
   {
     href: "/admin/pedidos",

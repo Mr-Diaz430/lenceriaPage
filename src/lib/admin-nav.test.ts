@@ -6,9 +6,10 @@ import { ADMIN_NAV, ADMIN_NAV_ICONS } from "./admin-nav";
  * contract later tasks rely on when they add a section in one place.
  */
 describe("ADMIN_NAV", () => {
-  it("points to exactly the four panel sections", () => {
+  it("points to exactly the five panel sections", () => {
     expect(ADMIN_NAV.map((item) => item.href)).toEqual([
       "/admin/productos",
+      "/admin/categorias",
       "/admin/pedidos",
       "/admin/ajustes",
       "/admin/estadisticas",

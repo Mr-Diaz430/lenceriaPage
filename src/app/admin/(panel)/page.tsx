@@ -9,9 +9,9 @@ export const metadata: Metadata = {
 };
 
 /**
- * Guided home (S1, T3): the four things the owner can do, each as one big card
- * that explains itself in everyday words. Every card comes from `ADMIN_NAV`, so
- * a new section shows up here without touching this file.
+ * Guided home (S1, T3): the things the owner can do, each as one big card that
+ * explains itself in everyday words. Every card comes from `ADMIN_NAV`, so a new
+ * section shows up here without touching this file.
  */
 export default function AdminHomePage() {
   return (
@@ -50,9 +50,10 @@ export default function AdminHomePage() {
         <h2 className="text-xs tracking-[0.22em] text-gold uppercase">Primeros pasos</h2>
         <ol className="mt-3 space-y-2 text-sm text-ink-soft">
           <li>1. Empezá cargando tus productos con sus fotos, precios y talles.</li>
-          <li>2. Cuando entre un pedido, abrilo y marcalo como pagado o entregado.</li>
-          <li>3. Cuando quieras, entrá a “Cómo va el mes” para ver cuánto vendiste.</li>
-          <li>4. Si necesitás cambiar el nombre de la tienda o el WhatsApp, entrá a “Datos de la tienda”.</li>
+          <li>2. Agrupá tus productos en categorías y ordenalas desde “Categorías”.</li>
+          <li>3. Cuando entre un pedido, abrilo y marcalo como pagado o entregado.</li>
+          <li>4. Cuando quieras, entrá a “Cómo va el mes” para ver cuánto vendiste.</li>
+          <li>5. Si necesitás cambiar el nombre de la tienda o el WhatsApp, entrá a “Datos de la tienda”.</li>
         </ol>
       </section>
     </div>
