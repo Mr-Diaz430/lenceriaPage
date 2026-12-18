@@ -2,7 +2,7 @@ import Link from "next/link";
 import { ProductGrid } from "@/components/store/ProductGrid";
 import { buttonClass } from "@/components/ui/Button";
 import { Container } from "@/components/ui/Container";
-import { listCategories, listProducts } from "@/lib/catalog";
+import { listProducts, listStorefrontCategories } from "@/lib/catalog";
 import { getSettings } from "@/lib/settings";
 import { whatsappChatUrl } from "@/lib/whatsapp";
 
@@ -10,7 +10,7 @@ const NOVEDADES_COUNT = 8;
 
 export default async function HomePage() {
   const [categories, products, settings] = await Promise.all([
-    listCategories(),
+    listStorefrontCategories(),
     listProducts({ sort: "novedades" }),
     getSettings(),
   ]);

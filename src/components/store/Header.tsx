@@ -3,11 +3,11 @@ import { CartButton } from "@/components/cart/CartButton";
 import { Container } from "@/components/ui/Container";
 import { SearchBar } from "@/components/store/SearchBar";
 import { SearchIcon } from "@/components/ui/icons";
-import { listCategories } from "@/lib/catalog";
+import { listStorefrontCategories } from "@/lib/catalog";
 import { getSettings } from "@/lib/settings";
 
 export async function Header() {
-  const [categories, settings] = await Promise.all([listCategories(), getSettings()]);
+  const [categories, settings] = await Promise.all([listStorefrontCategories(), getSettings()]);
 
   return (
     <header className="sticky top-0 z-40 border-b border-line/60 bg-bone/85 backdrop-blur">

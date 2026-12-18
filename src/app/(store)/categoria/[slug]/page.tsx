@@ -1,16 +1,17 @@
 import type { Metadata } from "next";
-import { notFound } from "next/navigation";
+import { notFound, permanentRedirect } from "next/navigation";
 import { CatalogFilters } from "@/components/store/CatalogFilters";
 import { ProductGrid } from "@/components/store/ProductGrid";
 import { Container } from "@/components/ui/Container";
 import { EmptyState } from "@/components/ui/EmptyState";
+import { getDb } from "@/db";
 import {
-  getCategoryBySlug,
   isProductSort,
   listAvailableSizes,
   listProducts,
   type ProductSort,
 } from "@/lib/catalog";
+import { createCategoryStore } from "@/lib/categories";
 import { readListParam } from "@/lib/query";
 
 type CategoryPageProps = {
@@ -20,16 +21,25 @@ type CategoryPageProps = {
 
 export async function generateMetadata({ params }: CategoryPageProps): Promise<Metadata> {
   const { slug } = await params;
-  const category = await getCategoryBySlug(slug);
-  return category ? { title: category.name } : {};
+  const resolution = await createCategoryStore(getDb()).resolve(slug);
+  return resolution.kind === "current" ? { title: resolution.category.name } : {};
 }
 
+/**
+ * `/categoria/<slug>` (T5, S1, S2). A slug the category no longer uses answers a
+ * permanent redirect to its current one, so a shared link never breaks; a slug
+ * nobody ever owned answers not-found. An archived category keeps serving: it
+ * leaves the listings (nav, footer, home) but its page and its products stay
+ * public, so internal links keep working.
+ */
 export default async function CategoryPage({ params, searchParams }: CategoryPageProps) {
   const { slug } = await params;
   const query = await searchParams;
 
-  const category = await getCategoryBySlug(slug);
-  if (!category) notFound();
+  const resolution = await createCategoryStore(getDb()).resolve(slug);
+  if (resolution.kind === "missing") notFound();
+  if (resolution.kind === "redirect") permanentRedirect(`/categoria/${resolution.toSlug}`);
+  const category = resolution.category;
 
   const selectedSizes = readListParam(query.talles);
   const rawSort = Array.isArray(query.orden) ? query.orden[0] : query.orden;

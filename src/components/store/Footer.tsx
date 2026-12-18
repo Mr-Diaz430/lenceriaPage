@@ -2,12 +2,12 @@ import Link from "next/link";
 import { Container } from "@/components/ui/Container";
 import { BubbleIcon } from "@/components/ui/icons";
 import { site } from "@/config/site";
-import { listCategories } from "@/lib/catalog";
+import { listStorefrontCategories } from "@/lib/catalog";
 import { getSettings } from "@/lib/settings";
 import { whatsappChatUrl } from "@/lib/whatsapp";
 
 export async function Footer() {
-  const [categories, settings] = await Promise.all([listCategories(), getSettings()]);
+  const [categories, settings] = await Promise.all([listStorefrontCategories(), getSettings()]);
   const year = new Date().getFullYear();
 
   return (

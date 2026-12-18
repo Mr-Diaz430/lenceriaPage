@@ -1,5 +1,5 @@
-import { and, asc, count, desc, eq, gt, inArray, or, sql, type SQL } from "drizzle-orm";
-import { getDb } from "@/db";
+import { and, asc, count, desc, eq, gt, inArray, isNull, or, sql, type SQL } from "drizzle-orm";
+import { getDb, type Database } from "@/db";
 import {
   categories,
   productImages,
@@ -70,8 +70,12 @@ function toSummary(row: ProductRow): ProductSummary {
   };
 }
 
-export async function listCategories(): Promise<CategorySummary[]> {
-  const rows = await getDb()
+/** Categories with their live product count, in public order. */
+async function selectCategories(
+  db: Database,
+  options: { includeArchived: boolean },
+): Promise<CategorySummary[]> {
+  return db
     .select({
       id: categories.id,
       slug: categories.slug,
@@ -85,17 +89,28 @@ export async function listCategories(): Promise<CategorySummary[]> {
       products,
       and(eq(products.categoryId, categories.id), eq(products.status, "active")),
     )
+    // S1: the storefront hides archived categories; the panel asks for them too.
+    .where(options.includeArchived ? undefined : isNull(categories.archivedAt))
     .groupBy(categories.id)
     .orderBy(asc(categories.position));
-
-  return rows;
 }
 
-export async function getCategoryBySlug(slug: string): Promise<Category | null> {
-  const row = await getDb().query.categories.findFirst({
-    where: eq(categories.slug, slug),
-  });
-  return row ?? null;
+/**
+ * Every category, archived included. The panel lists them all so the owner can
+ * always unarchive one (S1); the storefront uses `listStorefrontCategories`.
+ */
+export async function listCategories(db: Database = getDb()): Promise<CategorySummary[]> {
+  return selectCategories(db, { includeArchived: true });
+}
+
+/**
+ * S1: the categories the store may show. An archived category disappears from
+ * the header nav, the footer and the home page, all of which read this list.
+ */
+export async function listStorefrontCategories(
+  db: Database = getDb(),
+): Promise<CategorySummary[]> {
+  return selectCategories(db, { includeArchived: false });
 }
 
 /** Every size a shopper can actually buy right now, for the filter row. */
@@ -111,8 +126,7 @@ export async function listAvailableSizes(): Promise<string[]> {
   return rows.map((row) => row.size).sort(compareSizes);
 }
 
-function sizeIsBuyable(sizes: string[]): SQL {
-  const db = getDb();
+function sizeIsBuyable(sizes: string[], db: Database): SQL {
   return inArray(
     products.id,
     db
@@ -128,16 +142,19 @@ function sizeIsBuyable(sizes: string[]): SQL {
   );
 }
 
-export async function listProducts(options: {
-  categoryId?: number;
-  sizes?: string[];
-  sort?: ProductSort;
-} = {}): Promise<ProductSummary[]> {
+export async function listProducts(
+  options: {
+    categoryId?: number;
+    sizes?: string[];
+    sort?: ProductSort;
+  } = {},
+  db: Database = getDb(),
+): Promise<ProductSummary[]> {
   const filters: SQL[] = [eq(products.status, "active")];
   if (options.categoryId !== undefined) filters.push(eq(products.categoryId, options.categoryId));
-  if (options.sizes?.length) filters.push(sizeIsBuyable(options.sizes));
+  if (options.sizes?.length) filters.push(sizeIsBuyable(options.sizes, db));
 
-  const rows = await getDb().query.products.findMany({
+  const rows = await db.query.products.findMany({
     where: and(...filters),
     orderBy: SORT_ORDER[options.sort ?? "novedades"],
     with: {
@@ -150,8 +167,11 @@ export async function listProducts(options: {
   return rows.map(toSummary);
 }
 
-export async function getProductBySlug(slug: string): Promise<ProductDetail | null> {
-  const row = await getDb().query.products.findFirst({
+export async function getProductBySlug(
+  slug: string,
+  db: Database = getDb(),
+): Promise<ProductDetail | null> {
+  const row = await db.query.products.findFirst({
     where: and(eq(products.slug, slug), eq(products.status, "active")),
     with: {
       category: true,
@@ -171,7 +191,10 @@ export async function getProductBySlug(slug: string): Promise<ProductDetail | nu
 }
 
 /** Searches name and description, ignoring accents and case on both sides. */
-export async function searchProducts(term: string): Promise<ProductSummary[]> {
+export async function searchProducts(
+  term: string,
+  db: Database = getDb(),
+): Promise<ProductSummary[]> {
   const folded = foldText(term).trim();
   if (!folded) return [];
 
@@ -179,7 +202,7 @@ export async function searchProducts(term: string): Promise<ProductSummary[]> {
   const sqlName = sql`lower(translate(${products.name}, ${SQL_ACCENTS_FROM}, ${SQL_ACCENTS_TO}))`;
   const sqlDescription = sql`lower(translate(${products.description}, ${SQL_ACCENTS_FROM}, ${SQL_ACCENTS_TO}))`;
 
-  const rows = await getDb().query.products.findMany({
+  const rows = await db.query.products.findMany({
     where: and(
       eq(products.status, "active"),
       or(sql`${sqlName} like ${pattern}`, sql`${sqlDescription} like ${pattern}`),
