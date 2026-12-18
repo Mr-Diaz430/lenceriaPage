@@ -33,16 +33,53 @@ Open http://localhost:3000.
 
 ## Configuration
 
-Local development needs no environment file: without `DATABASE_URL` the app connects to the
-Docker Postgres from `compose.yml` (`src/db/index.ts`).
+Local development needs no database environment file: without `DATABASE_URL` the app connects
+to the Docker Postgres from `compose.yml` (`src/db/index.ts`).
 
-Production requires one environment variable in Vercel:
+Production requires one database variable in Vercel:
 
 | Variable | Value |
 | --- | --- |
 | `DATABASE_URL` | Pooled connection string from the Neon project (SSL required) |
 
 The app throws at runtime in production when it is missing.
+
+Everything else lives in a single `.env.local` in the repository root. That file lives only on
+your machine: `.gitignore` excludes `.env*`, so it is never committed, and the repository ships
+no `.env.example` template on purpose. The names and purposes below are the reference.
+
+### Cloudinary (photo uploads)
+
+The owner panel uploads product photos to Cloudinary. These values live in the untracked
+`.env.local`. The API secret is server-only: it signs uploads and is never sent to the browser.
+
+| Variable | Purpose |
+| --- | --- |
+| `CLOUDINARY_CLOUD_NAME` | Cloudinary account cloud name; every delivery URL is built from it |
+| `CLOUDINARY_API_KEY` | Public API key the browser sends with a direct upload |
+| `CLOUDINARY_API_SECRET` | Server-only secret that signs uploads; never exposed or committed |
+
+### Admin access (single account)
+
+The owner panel has one account (S3), protected by a password hash and a signed
+http-only session cookie. Both values live in the untracked `.env.local`; they are
+never hardcoded and never read in the browser. Generate or reset them with
+`npm run admin:credentials`:
+
+```bash
+npm run admin:credentials -- "mi-contraseña"   # hash a chosen password
+npm run admin:credentials                      # also generates a random one
+```
+
+The command prints the two lines to paste into `.env.local` (it writes no file)
+and never logs a secret value beyond the generated-password comment. Resetting the
+password is simply re-running the command with a new password and pasting the new
+`ADMIN_PASSWORD_HASH` line.
+
+| Variable | Purpose |
+| --- | --- |
+| `ADMIN_PASSWORD_HASH` | scrypt hash of the owner password; verified server-side |
+| `ADMIN_SESSION_SECRET` | Server-only HMAC key that signs the session cookie |
 
 ## Scripts
 
@@ -59,6 +96,7 @@ The app throws at runtime in production when it is missing.
 | `npm run db:generate` | Generate a migration from `src/db/schema.ts` |
 | `npm run db:migrate` | Apply pending migrations |
 | `npm run db:seed` | Reset catalog tables and insert the provisional catalog |
+| `npm run admin:credentials` | Print a fresh session secret and password hash for `.env.local` |
 
 ## Structure
 

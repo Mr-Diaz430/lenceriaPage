@@ -15,6 +15,7 @@
     "db:generate": "drizzle-kit generate",
     "db:migrate": "drizzle-kit migrate",
     "db:seed": "node src/db/seed.ts",
+    "admin:credentials": "node scripts/admin-credentials.ts",
     "db:up": "docker compose up -d",
     "db:down": "docker compose down"
   },
