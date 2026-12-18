@@ -1,9 +1,21 @@
-import { site, whatsappDigits } from "@/config/site";
 import { formatArs } from "@/lib/money";
 
-/** Contact link for the storefront chrome, optionally prefilled. */
-export function whatsappChatUrl(message?: string): string {
-  const chatUrl = `https://wa.me/${whatsappDigits(site.whatsappNumber)}`;
+/**
+ * Normalises a phone number for a `wa.me` deep link the same way the rest of the
+ * project does: keep the digits, drop `+`, spaces, dashes and parentheses. The
+ * number is always passed in, so this module never reaches into `src/config/site.ts`.
+ */
+function digitsOnly(phoneNumber: string): string {
+  return phoneNumber.replace(/\D/g, "");
+}
+
+/**
+ * Contact link for the storefront chrome, optionally prefilled. The store's
+ * number comes from the settings reader at the call site (S5), never from the
+ * code default.
+ */
+export function whatsappChatUrl(phoneNumber: string, message?: string): string {
+  const chatUrl = `https://wa.me/${digitsOnly(phoneNumber)}`;
   return message ? `${chatUrl}?text=${encodeURIComponent(message)}` : chatUrl;
 }
 
@@ -22,9 +34,10 @@ export type OrderMessage = {
 
 /**
  * The message the shopper sends to confirm the order. Built from the stored order,
- * never from the browser, so it always matches what the owner will see.
+ * never from the browser, so it always matches what the owner will see. The store
+ * name comes from the settings reader at the call site (S5).
  */
-export function buildOrderMessage(order: OrderMessage): string {
+export function buildOrderMessage(order: OrderMessage, storeName: string): string {
   const itemLines = order.items.map((item, index) => {
     const variant = [`Talle ${item.size}`, item.color].filter(Boolean).join(" / ");
     const lineTotal = formatArs(item.unitPriceCents * item.quantity);
@@ -32,7 +45,7 @@ export function buildOrderMessage(order: OrderMessage): string {
   });
 
   return [
-    `¡Hola ${site.name}! Quiero confirmar este pedido:`,
+    `¡Hola ${storeName}! Quiero confirmar este pedido:`,
     "",
     `Pedido: ${order.code}`,
     ...itemLines,

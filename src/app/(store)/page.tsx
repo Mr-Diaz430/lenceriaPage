@@ -3,14 +3,16 @@ import { ProductGrid } from "@/components/store/ProductGrid";
 import { buttonClass } from "@/components/ui/Button";
 import { Container } from "@/components/ui/Container";
 import { listCategories, listProducts } from "@/lib/catalog";
+import { getSettings } from "@/lib/settings";
 import { whatsappChatUrl } from "@/lib/whatsapp";
 
 const NOVEDADES_COUNT = 8;
 
 export default async function HomePage() {
-  const [categories, products] = await Promise.all([
+  const [categories, products, settings] = await Promise.all([
     listCategories(),
     listProducts({ sort: "novedades" }),
+    getSettings(),
   ]);
 
   const novedades = products.slice(0, NOVEDADES_COUNT);
@@ -101,7 +103,7 @@ export default async function HomePage() {
             </p>
           </div>
           <a
-            href={whatsappChatUrl("¡Hola! Quería consultar por un talle.")}
+            href={whatsappChatUrl(settings.whatsappNumber, "¡Hola! Quería consultar por un talle.")}
             target="_blank"
             rel="noreferrer"
             className={buttonClass("gold", "lg")}

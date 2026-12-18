@@ -3,17 +3,18 @@ import { Container } from "@/components/ui/Container";
 import { BubbleIcon } from "@/components/ui/icons";
 import { site } from "@/config/site";
 import { listCategories } from "@/lib/catalog";
+import { getSettings } from "@/lib/settings";
 import { whatsappChatUrl } from "@/lib/whatsapp";
 
 export async function Footer() {
-  const categories = await listCategories();
+  const [categories, settings] = await Promise.all([listCategories(), getSettings()]);
   const year = new Date().getFullYear();
 
   return (
     <footer className="mt-20 border-t border-line/70 bg-cream/60">
       <Container className="grid gap-10 py-12 sm:grid-cols-3">
         <div className="space-y-2">
-          <p className="font-display text-xl text-ink">{site.name}</p>
+          <p className="font-display text-xl text-ink">{settings.siteName}</p>
           <p className="max-w-xs text-sm text-ink-soft">{site.tagline}</p>
         </div>
 
@@ -46,19 +47,19 @@ export async function Footer() {
           </ul>
           <p className="text-sm text-ink-soft">Armás el pedido acá y lo terminamos de coordinar por WhatsApp.</p>
           <a
-            href={whatsappChatUrl()}
+            href={whatsappChatUrl(settings.whatsappNumber)}
             target="_blank"
             rel="noreferrer"
             className="inline-flex items-center gap-2 text-sm text-ink hover:text-gold"
           >
             <BubbleIcon className="size-4" />
-            {site.whatsappNumber}
+            {settings.whatsappNumber}
           </a>
         </div>
       </Container>
 
       <Container className="border-t border-line/70 py-5 text-xs text-ink-soft/70">
-        © {year} {site.name} · Todos los precios están expresados en pesos argentinos.
+        © {year} {settings.siteName} · Todos los precios están expresados en pesos argentinos.
       </Container>
     </footer>
   );

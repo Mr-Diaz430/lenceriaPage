@@ -5,6 +5,7 @@ import { buttonClass } from "@/components/ui/Button";
 import { Container } from "@/components/ui/Container";
 import { formatArs } from "@/lib/money";
 import { getOrderByCode } from "@/lib/orders";
+import { getSettings } from "@/lib/settings";
 import { buildOrderMessage, whatsappChatUrl } from "@/lib/whatsapp";
 
 type OrderPageProps = { params: Promise<{ code: string }> };
@@ -16,8 +17,9 @@ export default async function OrderPage({ params }: OrderPageProps) {
   const order = await getOrderByCode(code);
   if (!order) notFound();
 
+  const settings = await getSettings();
   const firstName = order.customerName.split(" ")[0] || order.customerName;
-  const message = buildOrderMessage(order);
+  const message = buildOrderMessage(order, settings.siteName);
 
   return (
     <Container className="py-12">
@@ -55,7 +57,7 @@ export default async function OrderPage({ params }: OrderPageProps) {
         </div>
 
         <a
-          href={whatsappChatUrl(message)}
+          href={whatsappChatUrl(settings.whatsappNumber, message)}
           target="_blank"
           rel="noreferrer"
           className={buttonClass("gold", "lg", "w-full")}
