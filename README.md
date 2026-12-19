@@ -72,13 +72,16 @@ npm run admin:credentials                      # also generates a random one
 ```
 
 The command prints the two lines to paste into `.env.local` (it writes no file)
-and never logs a secret value beyond the generated-password comment. Resetting the
-password is simply re-running the command with a new password and pasting the new
-`ADMIN_PASSWORD_HASH` line.
+and never logs a secret value beyond the generated-password comment. It prints
+the values already escaped (`$` becomes `\$`), because `.env.local` expands
+`$name` / `${name}` references and would otherwise silently corrupt the hash.
+Keep those backslashes: they are required, not something to clean up. Resetting
+the password is simply re-running the command with a new password and pasting
+the new `ADMIN_PASSWORD_HASH` line.
 
 | Variable | Purpose |
 | --- | --- |
-| `ADMIN_PASSWORD_HASH` | scrypt hash of the owner password; verified server-side |
+| `ADMIN_PASSWORD_HASH` | scrypt hash of the owner password, escaped exactly as the generator prints it; verified server-side |
 | `ADMIN_SESSION_SECRET` | Server-only HMAC key that signs the session cookie |
 
 ## Scripts
@@ -96,7 +99,7 @@ password is simply re-running the command with a new password and pasting the ne
 | `npm run db:generate` | Generate a migration from `src/db/schema.ts` |
 | `npm run db:migrate` | Apply pending migrations |
 | `npm run db:seed` | Reset catalog tables and insert the provisional catalog |
-| `npm run admin:credentials` | Print a fresh session secret and password hash for `.env.local` |
+| `npm run admin:credentials` | Print a fresh session secret and password hash for `.env.local`, already escaped |
 
 ## Structure
 
