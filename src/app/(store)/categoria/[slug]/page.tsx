@@ -22,7 +22,13 @@ type CategoryPageProps = {
 export async function generateMetadata({ params }: CategoryPageProps): Promise<Metadata> {
   const { slug } = await params;
   const resolution = await createCategoryStore(getDb()).resolve(slug);
-  return resolution.kind === "current" ? { title: resolution.category.name } : {};
+  if (resolution.kind !== "current") return {};
+  const metadata: Metadata = { title: resolution.category.name };
+  // An archived category page keeps serving (L5/S1), so it must not be indexed.
+  if (resolution.category.archivedAt) {
+    metadata.robots = { index: false, follow: false };
+  }
+  return metadata;
 }
 
 /**
@@ -38,6 +44,9 @@ export default async function CategoryPage({ params, searchParams }: CategoryPag
 
   const resolution = await createCategoryStore(getDb()).resolve(slug);
   if (resolution.kind === "missing") notFound();
+  // A Server Component's `permanentRedirect` answers 308 by design, so S2's
+  // literal 301 is a recorded deviation; 308 is chosen because it preserves the
+  // request method.
   if (resolution.kind === "redirect") permanentRedirect(`/categoria/${resolution.toSlug}`);
   const category = resolution.category;
 

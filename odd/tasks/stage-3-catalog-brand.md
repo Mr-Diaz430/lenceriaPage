@@ -168,3 +168,21 @@ The scope decision was taken from a documented mapping of `odd/tasks/stage-1-sto
 - Nothing is pushed and no review authority was consumed; the native review stays postponed per the owner's
   decision recorded in `odd/tasks/stage-2-admin.md` L7, and publication remains the last topic after every
   stage.
+
+### L8 — the three caveats of L5 are closed
+
+- The indexability consequence recorded in L5 is fixed: `generateMetadata` on `/categoria/[slug]` now
+  returns `robots: { index: false, follow: false }` alongside the title when the resolved category has
+  `archivedAt` set, while an active category keeps its title-only metadata (no `robots` key at all). The
+  redirect and missing branches keep returning `{}`. This is a metadata-only change: `resolve`, the store
+  and every query are untouched, and `src/app/(store)/categoria/[slug]/page.test.ts` pins both the archived
+  signal and the active category's absent one.
+- The archived category's name on the product card was reviewed and kept: the owner rule of L5 ("Productos
+  siguen accesibles") means an archived category's products stay public, so hiding the label or filtering
+  the category join would contradict it. `src/lib/catalog.test.ts` now pins that a product of an archived
+  category still reports that category's `categoryName` and `categorySlug`, without touching
+  `ProductCard.tsx` or the `listProducts` join.
+- The 301-vs-308 deviation from L5 is closed as documented: a Server Component's `permanentRedirect`
+  answers 308 by Next.js design (installed docs), which preserves the request method, so S2's literal 301
+  is a recorded deviation rather than a defect. A comment above the call states this, and the status code
+  is not changed.

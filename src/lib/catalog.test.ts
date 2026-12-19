@@ -121,7 +121,8 @@ describe.skipIf(!databaseReady)("storefront category behaviour", () => {
   it("keeps an archived category's products public in the catalogue, the search results and the product page", async () => {
     await rolledBack(async (db) => {
       const store = createCategoryStore(db);
-      const id = await createCategory(db, "Oculta del listado", uniqueSlug("cat-oculta"));
+      const categorySlugValue = uniqueSlug("cat-oculta");
+      const id = await createCategory(db, "Oculta del listado", categorySlugValue);
       const term = uniqueSlug("buscame").replace(/-/g, "");
       const productSlug = await createProduct(db, id, `Producto ${term}`);
 
@@ -133,6 +134,14 @@ describe.skipIf(!databaseReady)("storefront category behaviour", () => {
       expect(
         (await listProducts({ categoryId: id }, db)).some((row) => row.slug === productSlug),
       ).toBe(true);
+
+      // L5: the archived category's label stays on its products.
+      const [summary] = (await listProducts({ categoryId: id }, db)).filter(
+        (row) => row.slug === productSlug,
+      );
+      expect(summary.categoryName).toBe("Oculta del listado");
+      expect(summary.categorySlug).toBe(categorySlugValue);
+
       expect((await searchProducts(term, db)).some((row) => row.slug === productSlug)).toBe(true);
       expect(await getProductBySlug(productSlug, db)).not.toBeNull();
 

@@ -42,7 +42,7 @@ vi.mock("@/lib/catalog", async (importOriginal) => ({
   listAvailableSizes: vi.fn().mockResolvedValue([]),
 }));
 
-import CategoryPage from "./page";
+import CategoryPage, { generateMetadata } from "./page";
 
 const CATEGORY = {
   id: 2,
@@ -108,5 +108,29 @@ describe("categoria/[slug] page", () => {
     expect(navigation.notFound).not.toHaveBeenCalled();
     expect(navigation.permanentRedirect).not.toHaveBeenCalled();
     expect(navigation.redirect).not.toHaveBeenCalled();
+  });
+
+  it("keeps an archived category page out of the index while still serving it (L5/S1)", async () => {
+    store.resolve.mockResolvedValue({ kind: "current", category: ARCHIVED_CATEGORY });
+
+    const metadata = await generateMetadata({
+      params: Promise.resolve({ slug: "pijamas" }),
+      searchParams: Promise.resolve({}),
+    });
+
+    expect(metadata.title).toBe("Pijamas");
+    expect(metadata.robots).toEqual({ index: false, follow: false });
+  });
+
+  it("leaves an active category's metadata without a robots signal (L5/S1)", async () => {
+    store.resolve.mockResolvedValue({ kind: "current", category: CATEGORY });
+
+    const metadata = await generateMetadata({
+      params: Promise.resolve({ slug: "corpinos" }),
+      searchParams: Promise.resolve({}),
+    });
+
+    expect(metadata.title).toBe("Corpiños");
+    expect("robots" in metadata).toBe(false);
   });
 });
