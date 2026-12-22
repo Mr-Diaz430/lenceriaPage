@@ -17,7 +17,7 @@ export const metadata: Metadata = {
 };
 
 const SELECT_CLASS =
-  "h-14 w-full rounded-2xl border border-line bg-white/70 px-4 text-base text-ink focus:border-gold focus:outline-none";
+  "h-11 min-w-0 grow basis-40 rounded-2xl border border-line bg-white/70 px-4 text-sm text-ink focus:border-gold focus:outline-none sm:grow-0 sm:basis-auto";
 
 const STATUS_FILTERS = [
   { value: "", label: "Todos" },
@@ -68,54 +68,56 @@ export default async function ProductosPage({
         </p>
       </header>
 
-      <form method="get" className="space-y-3 rounded-3xl border border-line bg-white/70 p-4">
+      <form
+        method="get"
+        className="flex flex-wrap items-center gap-2 rounded-3xl border border-line bg-white/70 p-3 sm:gap-3 sm:p-4"
+      >
         <Input
           name="q"
           defaultValue={q}
           placeholder="Buscar por nombre"
           aria-label="Buscar por nombre"
-          className="h-14"
+          className="h-11 min-w-0 grow basis-56"
         />
 
-        <div className="grid grid-cols-2 gap-3">
-          <select
-            name="categoria"
-            defaultValue={categoriaRaw}
-            aria-label="Filtrar por categoría"
-            className={SELECT_CLASS}
-          >
-            <option value="">Todas las categorías</option>
-            {categories.map((category) => (
-              <option key={category.id} value={category.id}>
-                {category.name}
-              </option>
-            ))}
-          </select>
+        <select
+          name="categoria"
+          defaultValue={categoriaRaw}
+          aria-label="Filtrar por categoría"
+          className={SELECT_CLASS}
+        >
+          <option value="">Todas las categorías</option>
+          {categories.map((category) => (
+            <option key={category.id} value={category.id}>
+              {category.name}
+            </option>
+          ))}
+        </select>
 
-          <select
-            name="estado"
-            defaultValue={status ?? ""}
-            aria-label="Filtrar por estado"
-            className={SELECT_CLASS}
-          >
-            {STATUS_FILTERS.map((filter) => (
-              <option key={filter.value} value={filter.value}>
-                {filter.label}
-              </option>
-            ))}
-          </select>
-        </div>
+        <select
+          name="estado"
+          defaultValue={status ?? ""}
+          aria-label="Filtrar por estado"
+          className={SELECT_CLASS}
+        >
+          {STATUS_FILTERS.map((filter) => (
+            <option key={filter.value} value={filter.value}>
+              {filter.label}
+            </option>
+          ))}
+        </select>
 
-        <div className="flex gap-2">
-          <Button type="submit" size="lg" className="flex-1">
-            Buscar
-          </Button>
-          {hasFilters ? (
-            <Link href="/admin/productos" className={buttonClass("secondary", "lg")}>
-              Limpiar
-            </Link>
-          ) : null}
-        </div>
+        <Button type="submit" size="md" className="shrink-0">
+          Buscar
+        </Button>
+        {hasFilters ? (
+          <Link
+            href="/admin/productos"
+            className={buttonClass("secondary", "md", "shrink-0")}
+          >
+            Limpiar
+          </Link>
+        ) : null}
       </form>
 
       {items.length === 0 ? (
