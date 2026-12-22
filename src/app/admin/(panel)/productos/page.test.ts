@@ -38,6 +38,7 @@ const ITEMS: AdminProductListItem[] = [
     priceCents: 1_250_000,
     status: "active",
     stockUnits: 3,
+    photo: null,
   },
   {
     id: 8,
@@ -47,6 +48,7 @@ const ITEMS: AdminProductListItem[] = [
     priceCents: 450_000,
     status: "draft",
     stockUnits: 0,
+    photo: null,
   },
   {
     id: 9,
@@ -56,8 +58,16 @@ const ITEMS: AdminProductListItem[] = [
     priceCents: 980_000,
     status: "archived",
     stockUnits: 4,
+    photo: null,
   },
 ];
+
+const PHOTO_URL = "https://res.cloudinary.com/demo/image/upload/v1/productos/corpino-encaje.jpg";
+
+const ITEM_WITH_PHOTO: AdminProductListItem = {
+  ...ITEMS[0],
+  photo: { url: PHOTO_URL, alt: "Corpiño de encaje negro" },
+};
 
 const CATEGORIES = [
   { id: 1, slug: "corpinos", name: "Corpiños", position: 0, archivedAt: null, productCount: 1 },
@@ -134,7 +144,27 @@ describe("ProductList table (S3)", () => {
     expect(html).toContain("Archivado");
   });
 
-  it("keeps the neutral placeholder look while the list item carries no photo", () => {
+  it("shows the product's first photo, sized for the 48px slot (S14)", () => {
+    const html = renderToStaticMarkup(ProductList({ items: [ITEM_WITH_PHOTO] }));
+
+    expect(html).toContain("<img");
+    // next/image serves the remote URL through its optimizer, hence the encoded
+    // form; the stored alt and the 48px slot size must reach the img.
+    expect(html).toContain(encodeURIComponent(PHOTO_URL));
+    expect(html).toContain('alt="Corpiño de encaje negro"');
+    expect(html).toContain('sizes="48px"');
+    // BagIcon's outline path is the placeholder mark and is gone with a photo.
+    expect(html).not.toContain("M6 8h12");
+  });
+
+  it("falls back to the product name when the stored photo has no alt (S14)", () => {
+    const item: AdminProductListItem = { ...ITEM_WITH_PHOTO, photo: { url: PHOTO_URL, alt: "" } };
+    const html = renderToStaticMarkup(ProductList({ items: [item] }));
+
+    expect(html).toContain(`alt="${item.name}"`);
+  });
+
+  it("keeps the neutral placeholder look while the list item carries no photo (S14)", () => {
     const html = renderToStaticMarkup(ProductList({ items: ITEMS }));
 
     expect(html).not.toContain("<img");

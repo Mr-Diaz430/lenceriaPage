@@ -1,7 +1,7 @@
 import { eq, inArray } from "drizzle-orm";
 import { afterAll, describe, expect, it } from "vitest";
 import { closeDb, databaseUrl, getDb } from "@/db";
-import { categories, products } from "@/db/schema";
+import { categories, productImages, products } from "@/db/schema";
 import {
   createAdminProductStore,
   findDuplicateVariant,
@@ -131,6 +131,62 @@ describe.skipIf(!databaseReady)("admin products against the database", () => {
     expect(after?.variants.find((variant) => variant.size === "S")?.stock).toBe(1);
     expect(after?.variants.find((variant) => variant.size === "S")?.isActive).toBe(true);
     expect(after?.variants.find((variant) => variant.size === "M")?.isActive).toBe(false);
+  });
+
+  it("lists the product's first photo by position, ties broken by id (S14)", async () => {
+    const store = createAdminProductStore(getDb());
+    const slug = uniqueSlug();
+
+    const created = await store.create(productInput(slug), []);
+    expect(created.ok).toBe(true);
+    if (!created.ok) return;
+    createdProductIds.push(created.id);
+
+    // Insert one by one so the serial ids are deterministic: `primera` has the
+    // lowest id, and it ties at position 0 with `empate` (later, higher id).
+    const [primera] = await getDb()
+      .insert(productImages)
+      .values({
+        productId: created.id,
+        url: "https://fotos.test/primera.jpg",
+        alt: "Primera",
+        position: 0,
+      })
+      .returning({ id: productImages.id });
+    await getDb().insert(productImages).values({
+      productId: created.id,
+      url: "https://fotos.test/segunda.jpg",
+      alt: "Segunda",
+      position: 1,
+    });
+    const [empate] = await getDb()
+      .insert(productImages)
+      .values({
+        productId: created.id,
+        url: "https://fotos.test/empate.jpg",
+        alt: "Empate",
+        position: 0,
+      })
+      .returning({ id: productImages.id });
+    expect(empate.id).toBeGreaterThan(primera.id);
+
+    const listed = await store.list({ search: slug });
+    const row = listed.find((item) => item.id === created.id);
+    expect(row?.photo).toEqual({ url: "https://fotos.test/primera.jpg", alt: "Primera" });
+  });
+
+  it("keeps the placeholder (null photo) for a product without photos (S14)", async () => {
+    const store = createAdminProductStore(getDb());
+    const slug = uniqueSlug();
+
+    const created = await store.create(productInput(slug), []);
+    expect(created.ok).toBe(true);
+    if (!created.ok) return;
+    createdProductIds.push(created.id);
+
+    const listed = await store.list({ search: slug });
+    const row = listed.find((item) => item.id === created.id);
+    expect(row?.photo).toBeNull();
   });
 
   it("updates the product fields and archives it", async () => {

@@ -1,11 +1,13 @@
-import { and, asc, desc, eq, or, sql, type SQL } from "drizzle-orm";
+import { and, asc, desc, eq, inArray, or, sql, type SQL } from "drizzle-orm";
 import { z } from "zod";
 import type { Database } from "@/db";
 import {
+  productImages,
   products,
   variants,
   type Category,
   type Product,
+  type ProductImage,
   type Variant,
 } from "@/db/schema";
 import { formatArs } from "@/lib/money";
@@ -46,6 +48,12 @@ export type AdminProductVariant = {
   isActive: boolean;
 };
 
+/** What the list thumbnail needs: the first photo's URL and its stored alt. */
+export type AdminProductPhoto = {
+  url: string;
+  alt: string;
+};
+
 export type AdminProductListItem = {
   id: number;
   slug: string;
@@ -54,6 +62,8 @@ export type AdminProductListItem = {
   priceCents: number;
   status: AdminProductStatus;
   stockUnits: number;
+  /** The product's first photo, or `null` when it has none (S14). */
+  photo: AdminProductPhoto | null;
 };
 
 export type AdminProductDetail = {
@@ -217,6 +227,32 @@ export function stockUnits(
   rows: ReadonlyArray<Pick<AdminProductVariant, "stock" | "isActive">>,
 ): number {
   return rows.reduce((total, row) => (row.isActive ? total + row.stock : total), 0);
+}
+
+/** A candidate photo row when resolving the first one per product (S14). */
+export type ProductPhotoRow = Pick<
+  ProductImage,
+  "id" | "productId" | "position" | "url" | "alt"
+>;
+
+/**
+ * Resolves each product's first photo (S14): the lowest `position`, ties broken
+ * by the lowest `id`. Products with no photos are simply absent from the map,
+ * so the caller falls back to `null` and the table keeps its placeholder.
+ */
+export function selectFirstPhotos(
+  rows: ReadonlyArray<ProductPhotoRow>,
+): Map<number, AdminProductPhoto> {
+  const ordered = [...rows].sort((a, b) => a.position - b.position || a.id - b.id);
+  const photos = new Map<number, AdminProductPhoto>();
+
+  for (const row of ordered) {
+    if (!photos.has(row.productId)) {
+      photos.set(row.productId, { url: row.url, alt: row.alt });
+    }
+  }
+
+  return photos;
 }
 
 /** One comparable key per size+color, the way the schema's unique index sees it. */
@@ -417,7 +453,10 @@ function toAdminVariant(row: Variant): AdminProductVariant {
   };
 }
 
-function toListItem(row: Product & { category: Category; variants: Variant[] }): AdminProductListItem {
+function toListItem(
+  row: Product & { category: Category; variants: Variant[] },
+  photo: AdminProductPhoto | null,
+): AdminProductListItem {
   return {
     id: row.id,
     slug: row.slug,
@@ -426,6 +465,7 @@ function toListItem(row: Product & { category: Category; variants: Variant[] }):
     priceCents: row.priceCents,
     status: row.status,
     stockUnits: stockUnits(row.variants),
+    photo,
   };
 }
 
@@ -467,7 +507,24 @@ export function createAdminProductStore(db: Database): AdminProductStore {
         with: { category: true, variants: true },
       });
 
-      return rows.map(toListItem);
+      if (rows.length === 0) return [];
+
+      // One extra query for the whole page, never one per product: fetch every
+      // photo of the listed products, then keep the first per product in memory.
+      const photoRows = await db
+        .select({
+          id: productImages.id,
+          productId: productImages.productId,
+          position: productImages.position,
+          url: productImages.url,
+          alt: productImages.alt,
+        })
+        .from(productImages)
+        .where(inArray(productImages.productId, rows.map((row) => row.id)));
+
+      const photos = selectFirstPhotos(photoRows);
+
+      return rows.map((row) => toListItem(row, photos.get(row.id) ?? null));
     },
 
     async detail(id) {

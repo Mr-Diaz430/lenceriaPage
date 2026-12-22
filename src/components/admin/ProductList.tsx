@@ -1,10 +1,15 @@
 import Link from "next/link";
-import type { AdminProductListItem, AdminProductStatus } from "@/lib/admin-products";
+import type {
+  AdminProductListItem,
+  AdminProductPhoto,
+  AdminProductStatus,
+} from "@/lib/admin-products";
 import { formatArs } from "@/lib/money";
 import { cn } from "@/lib/cn";
 import { Badge, type BadgeTone } from "@/components/ui/Badge";
 import { buttonClass } from "@/components/ui/Button";
 import { BagIcon } from "@/components/ui/icons";
+import { ProductImage } from "@/components/store/ProductImage";
 
 const STATUS_LABELS: Record<AdminProductStatus, { label: string; tone: BadgeTone }> = {
   active: { label: "Publicado", tone: "gold" },
@@ -16,8 +21,9 @@ const STATUS_LABELS: Record<AdminProductStatus, { label: string; tone: BadgeTone
  * The product list (S3, T1): a compact, scannable table instead of the old
  * stacked cards. From `sm` up the row is a real table row; on phones each
  * product collapses into a stacked, full-width target so the list stays
- * readable without horizontal scrolling (S7). Photos belong to a later task, so
- * a neutral placeholder stands where a thumbnail will go.
+ * readable without horizontal scrolling (S7). Each row's thumbnail shows the
+ * product's first photo (S14), and keeps the neutral placeholder when the
+ * product has none.
  *
  * S8: from `lg` up the desktop shell breaks out of the panel's narrow column
  * and centers itself, so the five columns get room to breathe. S9: the stock
@@ -36,7 +42,7 @@ export function ProductList({ items }: { items: AdminProductListItem[] }) {
                 href={`/admin/productos/${item.id}`}
                 className="flex items-start gap-3 px-3 py-3 transition-colors active:bg-blush/40"
               >
-                <ProductThumb />
+                <ProductThumb photo={item.photo} name={item.name} />
 
                 <span className="min-w-0 flex-1">
                   <span className="flex items-start justify-between gap-2">
@@ -96,7 +102,7 @@ export function ProductList({ items }: { items: AdminProductListItem[] }) {
                 >
                   <td className="px-4 py-3 lg:px-6">
                     <Link href={`/admin/productos/${item.id}`} className="flex items-center gap-3">
-                      <ProductThumb />
+                      <ProductThumb photo={item.photo} name={item.name} />
                       <span className="min-w-0">
                         <span className="block truncate font-display text-base text-ink">
                           {item.name}
@@ -146,14 +152,28 @@ function StockValue({ units, className }: { units: number; className?: string })
   return <span className={cn("text-ink-soft tabular-nums", className)}>{units}</span>;
 }
 
-/** The neutral thumbnail stand-in: BagIcon on cream, as before (S3). */
-function ProductThumb() {
+/**
+ * The row thumbnail (S14): the product's first photo fills the same 48px slot,
+ * with the alt from the stored photo (or the product name when it is blank).
+ * Without a photo the slot keeps its BagIcon-on-cream placeholder, so a missing
+ * image never renders as an empty or broken box.
+ */
+function ProductThumb({ photo, name }: { photo: AdminProductPhoto | null; name: string }) {
   return (
     <span
       aria-hidden
-      className="flex size-12 shrink-0 items-center justify-center rounded-xl border border-dashed border-line bg-cream text-ink-soft/50"
+      className={cn(
+        "relative flex size-12 shrink-0 items-center justify-center overflow-hidden rounded-xl border border-line",
+        // A real photo gets a solid frame (dashed would read as "missing"); the
+        // placeholder keeps its dashed border and cream fill.
+        photo ? "border-solid" : "border-dashed bg-cream text-ink-soft/50",
+      )}
     >
-      <BagIcon className="size-6" />
+      {photo ? (
+        <ProductImage src={photo.url} alt={photo.alt || name} sizes="48px" />
+      ) : (
+        <BagIcon className="size-6" />
+      )}
     </span>
   );
 }

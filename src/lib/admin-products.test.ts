@@ -6,6 +6,7 @@ import {
   findDuplicateVariant,
   hasDuplicateVariant,
   parsePesosToCents,
+  selectFirstPhotos,
   slugify,
   stockSummary,
   stockUnits,
@@ -132,6 +133,51 @@ describe("stockUnits", () => {
 
   it("is zero when nothing is offered", () => {
     expect(stockUnits([])).toBe(0);
+  });
+});
+
+describe("selectFirstPhotos (S14)", () => {
+  it("picks the photo with the lowest position", () => {
+    const photos = selectFirstPhotos([
+      { id: 30, productId: 1, position: 2, url: "https://fotos.test/tercera.jpg", alt: "Tercera" },
+      { id: 20, productId: 1, position: 0, url: "https://fotos.test/primera.jpg", alt: "Primera" },
+      { id: 10, productId: 1, position: 1, url: "https://fotos.test/segunda.jpg", alt: "Segunda" },
+    ]);
+
+    expect(photos.get(1)).toEqual({ url: "https://fotos.test/primera.jpg", alt: "Primera" });
+  });
+
+  it("breaks a position tie with the lowest id", () => {
+    const photos = selectFirstPhotos([
+      { id: 9, productId: 1, position: 0, url: "https://fotos.test/nueva.jpg", alt: "Nueva" },
+      { id: 4, productId: 1, position: 0, url: "https://fotos.test/vieja.jpg", alt: "Vieja" },
+    ]);
+
+    expect(photos.get(1)).toEqual({ url: "https://fotos.test/vieja.jpg", alt: "Vieja" });
+  });
+
+  it("leaves a product without photos out so the caller keeps the placeholder", () => {
+    const photos = selectFirstPhotos([
+      { id: 1, productId: 1, position: 0, url: "https://fotos.test/unica.jpg", alt: "Única" },
+    ]);
+
+    expect(photos.get(1)).toEqual({ url: "https://fotos.test/unica.jpg", alt: "Única" });
+    expect(photos.get(2)).toBeUndefined();
+  });
+
+  it("resolves the first photo of each product independently", () => {
+    const photos = selectFirstPhotos([
+      { id: 5, productId: 1, position: 1, url: "https://fotos.test/a1.jpg", alt: "A1" },
+      { id: 3, productId: 1, position: 0, url: "https://fotos.test/a0.jpg", alt: "A0" },
+      { id: 8, productId: 2, position: 0, url: "https://fotos.test/b0.jpg", alt: "B0" },
+    ]);
+
+    expect(photos.get(1)).toEqual({ url: "https://fotos.test/a0.jpg", alt: "A0" });
+    expect(photos.get(2)).toEqual({ url: "https://fotos.test/b0.jpg", alt: "B0" });
+  });
+
+  it("returns no entries when the products have no photos", () => {
+    expect(selectFirstPhotos([]).size).toBe(0);
   });
 });
 
