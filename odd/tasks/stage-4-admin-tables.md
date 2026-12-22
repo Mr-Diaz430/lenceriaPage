@@ -40,12 +40,15 @@ S12. `dev.log` queda ignorado por git (`.gitignore`), ya que es un archivo de lo
 
 S13. El campo `stockSummary` se quita del listado de productos (`AdminProductListItem` y su proyección), pero la función `stockSummary` se conserva exportada con sus tests.
 
+S14. "la tabla productos debe mostrar la 1ra foto que tiene asignado el producto, en caso de no tener nada muestra el icono que ya tenemos": la miniatura de cada fila del listado (tanto en la tabla de escritorio como en la lista de teléfono) muestra la primera foto del producto según `product_images.position` (empate: menor `id`), y cuando el producto no tiene fotos se mantiene el icono de bolsa sobre cream que ya existe.
+
 ## Tasks
 
 - T1 — S1, S2, S3, S6, S7 — Productos: cabecera compacta, filtros en una fila y tabla de productos. Writer: gentle-ai-worker. Commit: `8ad54cd`.
 - T2 — S4, S5, S6, S7 — Categorías: modal de alta y tabla "Orden de la tienda". Writer: gentle-ai-worker. Commit: `c020fe6`.
 - T3 — S8, S9, S10 — Ancho de ambas tablas y columna Stock numérica. Writer: gentle-ai-worker. Commit: `e30bfe9` (commiteado recién después de la aprobación visual, S10).
 - T4 — S12, S13 — `dev.log` al `.gitignore` y sacar `stockSummary` del listado conservando la función. Writer: gentle-ai-worker. Commit: `3c5ca75`.
+- T5 — S14 — Miniatura real con la primera foto del producto en la tabla. Writer: gentle-ai-worker. Commit: `4419bea`.
 
 ## Log
 
@@ -81,6 +84,10 @@ Reglas técnicas:
 * Mantén toda la lógica existente de filtrado, ordenamiento, archivado y navegación sin romper rutas ni estados.
 
 * First mobile, debe verse bien sobre todo en telefono las tablas y manten el diseño con el cual venimos trabajando.
+
+L4 (pedido original, verbatim):
+
+la tabla productos debe mostrar la 1ra foto que tiene asignado el producto, en caso de no tener nada muestra el icono que ya tenemos
 
 L3 (respuestas del humano a los pendientes, verbatim):
 
