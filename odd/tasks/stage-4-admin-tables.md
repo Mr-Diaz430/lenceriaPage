@@ -34,11 +34,18 @@ S9. "Stock" que diga solo el numero del stock (por ejemplo si quedan 3 prendas q
 
 S10. "aun no comitees nada hasta que tengamos un resultado satisfactorio": no se crea ningún commit nuevo de este pedido hasta que el humano apruebe el resultado.
 
+S11. El trabajo de stage 4 vive en su propia rama (`feat/stage-4-admin-tables`), separado de la rama de stage 3.
+
+S12. `dev.log` queda ignorado por git (`.gitignore`), ya que es un archivo de log local que no debe trackearse.
+
+S13. El campo `stockSummary` se quita del listado de productos (`AdminProductListItem` y su proyección), pero la función `stockSummary` se conserva exportada con sus tests.
+
 ## Tasks
 
 - T1 — S1, S2, S3, S6, S7 — Productos: cabecera compacta, filtros en una fila y tabla de productos. Writer: gentle-ai-worker. Commit: `8ad54cd`.
 - T2 — S4, S5, S6, S7 — Categorías: modal de alta y tabla "Orden de la tienda". Writer: gentle-ai-worker. Commit: `c020fe6`.
 - T3 — S8, S9, S10 — Ancho de ambas tablas y columna Stock numérica. Writer: gentle-ai-worker. Commit: `e30bfe9` (commiteado recién después de la aprobación visual, S10).
+- T4 — S12, S13 — `dev.log` al `.gitignore` y sacar `stockSummary` del listado conservando la función. Writer: gentle-ai-worker. Commit: `3c5ca75`.
 
 ## Log
 
@@ -74,6 +81,15 @@ Reglas técnicas:
 * Mantén toda la lógica existente de filtrado, ordenamiento, archivado y navegación sin romper rutas ni estados.
 
 * First mobile, debe verse bien sobre todo en telefono las tablas y manten el diseño con el cual venimos trabajando.
+
+L3 (respuestas del humano a los pendientes, verbatim):
+
+Respuestas a pendientes 
+* 1 y 2: Si, Rama propia para Stage 4 (Puntos 1 y 2 juntos).
+* 3: agregalo a .gitignore
+* 4: Borrarlo del listado pero conservar la función.
+* 5: verificación visual por el momento la aprobamos.
+* 6: entendido, queda así por ahora
 
 L2 (pedido original, verbatim):
 
