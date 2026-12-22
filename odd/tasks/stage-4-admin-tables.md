@@ -28,10 +28,17 @@ S6. Se mantiene toda la lógica existente de filtrado, ordenamiento, archivado y
 
 S7. First mobile: las tablas deben verse bien sobre todo en teléfono, manteniendo el diseño y la estética actuales (paleta cream/gold/ink, bordes redondeados, tipografía display, componentes `Badge`, `Button`, `Field` existentes).
 
+S8. "ensanchemos ambas tablas (Productos y Stock - Categorias) para que quepa bien todo": la tabla de Productos y la tabla "Orden de la tienda" de Categorías usan un ancho mayor que el resto del panel en pantallas grandes, sin desbordar en horizontal y sin cambiar el ancho del resto de las vistas del panel ni el layout de teléfono.
+
+S9. "Stock" que diga solo el numero del stock (por ejemplo si quedan 3 prendas que diga: "3"), quitemos toda la frase de "2 de 2 talles con stock" y al llegar a 0 diga "Sin stock". Es decir: la columna Stock muestra la cantidad de unidades disponibles (variantes activas) como número suelto, y "Sin stock" cuando es 0. La frase "N de M talles con stock" deja de mostrarse en la lista.
+
+S10. "aun no comitees nada hasta que tengamos un resultado satisfactorio": no se crea ningún commit nuevo de este pedido hasta que el humano apruebe el resultado.
+
 ## Tasks
 
 - T1 — S1, S2, S3, S6, S7 — Productos: cabecera compacta, filtros en una fila y tabla de productos. Writer: gentle-ai-worker. Commit: `8ad54cd`.
 - T2 — S4, S5, S6, S7 — Categorías: modal de alta y tabla "Orden de la tienda". Writer: gentle-ai-worker. Commit: `c020fe6`.
+- T3 — S8, S9, S10 — Ancho de ambas tablas y columna Stock numérica. Writer: gentle-ai-worker. Commit: `e30bfe9` (commiteado recién después de la aprobación visual, S10).
 
 ## Log
 
@@ -67,3 +74,7 @@ Reglas técnicas:
 * Mantén toda la lógica existente de filtrado, ordenamiento, archivado y navegación sin romper rutas ni estados.
 
 * First mobile, debe verse bien sobre todo en telefono las tablas y manten el diseño con el cual venimos trabajando.
+
+L2 (pedido original, verbatim):
+
+ensanchemos ambas tablas (Productos y Stock - Categorias) para que que quepa bien todo y "Stock" que diga solo el numero del stock (por ejemplo si quedan 3 prendasque diga: "3"), quitemos toda la frase de "2 de 2 talles con stock" y al llegar a 0 diga "Sin stock". - aun no comitees nada hasta que tengamos un resultado satisfactorio.
