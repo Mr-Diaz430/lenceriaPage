@@ -53,7 +53,6 @@ export type AdminProductListItem = {
   categoryName: string;
   priceCents: number;
   status: AdminProductStatus;
-  stockSummary: string;
   stockUnits: number;
 };
 
@@ -426,7 +425,6 @@ function toListItem(row: Product & { category: Category; variants: Variant[] }):
     categoryName: row.category.name,
     priceCents: row.priceCents,
     status: row.status,
-    stockSummary: stockSummary(row.variants),
     stockUnits: stockUnits(row.variants),
   };
 }

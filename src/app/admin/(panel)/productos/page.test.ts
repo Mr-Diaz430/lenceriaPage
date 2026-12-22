@@ -37,7 +37,6 @@ const ITEMS: AdminProductListItem[] = [
     categoryName: "Corpiños",
     priceCents: 1_250_000,
     status: "active",
-    stockSummary: "3 de 3 talles con stock",
     stockUnits: 3,
   },
   {
@@ -47,7 +46,6 @@ const ITEMS: AdminProductListItem[] = [
     categoryName: "Bombachas",
     priceCents: 450_000,
     status: "draft",
-    stockSummary: "Sin talles cargados",
     stockUnits: 0,
   },
   {
@@ -57,7 +55,6 @@ const ITEMS: AdminProductListItem[] = [
     categoryName: "Pijamas",
     priceCents: 980_000,
     status: "archived",
-    stockSummary: "0 de 2 talles con stock",
     stockUnits: 4,
   },
 ];
@@ -103,8 +100,8 @@ describe("ProductList table (S3)", () => {
   it("renders the stock column as a bare number, never the talles phrase (S9)", () => {
     const html = renderToStaticMarkup(ProductList({ items: ITEMS }));
 
-    // Only the number reaches the list; the fixture still carries the old text
-    // on purpose, so its absence proves the list stopped rendering it.
+    // The list only reads the numeric stock field; the talles phrase is never
+    // rendered any more (S9/S13).
     expect(html).toContain(">3<");
     expect(html).toContain(">4<");
     expect(html).not.toContain("talles con stock");
