@@ -1,0 +1,69 @@
+# Stage 4 — Admin tables (Productos y Categorías)
+
+Rediseño de las vistas de administración: de tarjetas apiladas a tablas compactas, con modal para crear categorías, en una sola pasada de dos unidades disjuntas (productos / categorías). Mobile-first, misma estética existente.
+
+## Specs
+
+S1. Cabecera de Productos: se mantiene el título "Productos" y el botón oscuro "Cargar producto" arriba a la derecha.
+
+S2. Filtros de Productos en una sola fila horizontal: buscador ("Buscar por nombre"), selector de categorías, filtro de estado y botón "Buscar", en lugar de bloques apilados, para ganar espacio vertical.
+
+S3. Tabla de productos: se reemplazan las tarjetas individuales por una tabla limpia con las columnas:
+- Producto: miniatura + nombre + categoría (en subtítulo pequeño).
+- Precio: formato `$X.XXX` (el mismo que se usa actualmente, `formatArs`).
+- Stock: por ejemplo "3 de 3 talles con stock" (el mismo texto que se usa actualmente, `stockSummary`).
+- Estado: badge PUBLICADO / BORRADOR (más ARCHIVADO, que ya existe en la lógica).
+- Acción: botón o enlace compacto para editar, manteniendo el mismo flujo actual al tocar la fila/botón.
+
+S4. Categorías: el bloque "Agregar una categoría" sale del flujo principal de la página. En su lugar, un botón oscuro "+ Agregar categoría" arriba a la derecha (igual al de "Cargar producto") que abre un Modal con los campos "Nombre de la categoría" y "Enlace público".
+
+S5. Tabla "Orden de la tienda": se reemplazan las tarjetas con inputs abiertos por una tabla escaneable donde cada categoría ocupa una sola fila con:
+- Orden: botones compactos Subir / Bajar (con flechas).
+- Categoría: nombre + enlace (`/categoria/...`) debajo en texto suave.
+- Productos: cantidad (por ejemplo "3 productos").
+- Estado: badge VISIBLE / ARCHIVADA.
+- Acciones: botones compactos para Editar (abriendo modal o edición en línea) y Archivar / Mostrar.
+
+S6. Se mantiene toda la lógica existente de filtrado, ordenamiento, archivado y navegación, sin romper rutas ni estados (search params de Productos, acciones de servidor de categorías, reordenamiento, `revalidatePath`, y el flujo de creación con su validación y mensajes).
+
+S7. First mobile: las tablas deben verse bien sobre todo en teléfono, manteniendo el diseño y la estética actuales (paleta cream/gold/ink, bordes redondeados, tipografía display, componentes `Badge`, `Button`, `Field` existentes).
+
+## Tasks
+
+- T1 — S1, S2, S3, S6, S7 — Productos: cabecera compacta, filtros en una fila y tabla de productos. Writer: gentle-ai-worker. Commit: `8ad54cd`.
+- T2 — S4, S5, S6, S7 — Categorías: modal de alta y tabla "Orden de la tienda". Writer: gentle-ai-worker. Commit: `c020fe6`.
+
+## Log
+
+L1 (pedido original, verbatim):
+
+Objetivo: Rediseñar las vistas de "Productos" y "Categorías" del panel de administración para reemplazar las tarjetas apiladas actuales por tablas compactas y eliminar el scroll excesivo, manteniendo exactamente la estética visual actual.
+
+Sección "Productos y Stock":
+
+1. Cabecera y filtros compactos: Mantén el título "Productos" y el botón oscuro Cargar producto arriba a la derecha. Coloca el buscador ("Buscar por nombre"), el selector de categorías, el filtro de estado y el botón Buscar en una sola fila horizontal (en lugar de bloques apilados) para ganar espacio vertical.
+
+2.  • Tabla de productos: Reemplaza las tarjetas individuales por una tabla limpia con las columnas:
+    • Producto: Miniatura + Nombre + Categoría (en subtítulo pequeño).
+    • Precio: Formato $X.XXX.(el mismo que tenemos actualmente)
+    • Stock: Ej. 3 de 3 talles con stock. (mismo que tenemos actualmente)
+    • Estado: Badge PUBLICADO / BORRADOR.
+    • Acción: Botón o enlace compacto para editar (manteniendo el mismo flujo actual al tocar la fila/botón).
+
+---
+ Sección "Categorías":
+
+1. Formulario en Modal: Saca el bloque gigante de "Agregar una categoría" del flujo principal de la página. En su lugar, pon un botón oscuro + Agregar categoría arriba a la derecha (igual al de Cargar producto) que abra un Modal con los campos Nombre de la categoría y Enlace público.
+
+2. Tabla "Orden de la tienda": Reemplaza las tarjetas con inputs abiertos por una tabla escaneable donde cada categoría ocupe una sola fila con:
+    • Orden: Botones compactos Subir / Bajar (con flechas).
+    • Categoría: Nombre + enlace (/categoria/...) debajo en texto suave.
+    • Productos: Cantidad (ej. 3 productos).
+    • Estado: Badge VISIBLE / ARCHIVADA.
+    • Acciones: Botones compactos para Editar (abriendo modal o edición en línea) y Archivar / Mostrar.
+
+---
+Reglas técnicas:
+* Mantén toda la lógica existente de filtrado, ordenamiento, archivado y navegación sin romper rutas ni estados.
+
+* First mobile, debe verse bien sobre todo en telefono las tablas y manten el diseño con el cual venimos trabajando.
