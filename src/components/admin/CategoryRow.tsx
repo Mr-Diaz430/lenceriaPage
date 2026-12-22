@@ -50,7 +50,7 @@ export function CategoryRow({
 
   return (
     <tr className="grid grid-cols-[1fr_auto] items-center gap-x-3 gap-y-2 border-b border-line/70 px-4 py-4 last:border-0 sm:table-row sm:px-0 sm:py-0 sm:transition-colors sm:hover:bg-blush/30">
-      <td className="col-start-2 row-start-2 flex items-center justify-end gap-2 sm:table-cell sm:col-auto sm:row-auto sm:px-4 sm:py-3">
+      <td className="col-start-2 row-start-2 flex items-center justify-end gap-2 sm:table-cell sm:col-auto sm:row-auto sm:px-4 sm:py-3 lg:px-6">
         <form action={moveCategoryAction}>
           <input type="hidden" name="categoryId" value={id} />
           <input type="hidden" name="direction" value="up" />
@@ -80,7 +80,7 @@ export function CategoryRow({
         </form>
       </td>
 
-      <td className="col-start-1 row-start-1 block min-w-0 sm:table-cell sm:col-auto sm:row-auto sm:px-4 sm:py-3">
+      <td className="col-start-1 row-start-1 block min-w-0 sm:table-cell sm:col-auto sm:row-auto sm:px-4 sm:py-3 lg:px-6">
         <p className="truncate font-display text-lg text-ink">{item.name}</p>
         <Link
           href={`/categoria/${item.slug}`}
@@ -90,15 +90,15 @@ export function CategoryRow({
         </Link>
       </td>
 
-      <td className="col-start-1 row-start-2 block text-sm text-ink-soft sm:table-cell sm:col-auto sm:row-auto sm:px-4 sm:py-3">
+      <td className="col-start-1 row-start-2 block text-sm text-ink-soft sm:table-cell sm:col-auto sm:row-auto sm:px-4 sm:py-3 lg:px-6 lg:whitespace-nowrap">
         {item.productCount === 1 ? "1 producto" : `${item.productCount} productos`}
       </td>
 
-      <td className="col-start-2 row-start-1 block justify-self-end sm:table-cell sm:col-auto sm:row-auto sm:px-4 sm:py-3">
+      <td className="col-start-2 row-start-1 block justify-self-end sm:table-cell sm:col-auto sm:row-auto sm:px-4 sm:py-3 lg:px-6 lg:whitespace-nowrap">
         {archived ? <Badge tone="rose">Archivada</Badge> : <Badge tone="gold">Visible</Badge>}
       </td>
 
-      <td className="col-span-2 row-start-3 flex flex-wrap items-center gap-2 sm:table-cell sm:col-auto sm:row-auto sm:px-4 sm:py-3 sm:text-right">
+      <td className="col-span-2 row-start-3 flex flex-wrap items-center gap-2 sm:table-cell sm:col-auto sm:row-auto sm:px-4 sm:py-3 sm:text-right lg:px-6 lg:whitespace-nowrap">
         <Button
           type="button"
           variant="secondary"

@@ -108,6 +108,17 @@ describe("CategoryList table (S5)", () => {
     expect(html).toContain("Archivar");
     expect(html).toContain("Mostrar");
   });
+
+  it("widens the store-order table past the panel column from lg (S8)", () => {
+    const html = renderToStaticMarkup(CategoryList({ items: ITEMS }));
+
+    // The shell centers itself on the panel column and grows past it from lg.
+    expect(html).toContain("lg:relative lg:left-1/2 lg:-translate-x-1/2");
+    expect(html).toContain("lg:w-[min(calc(100vw-4rem),64rem)]");
+    // Fixed layout at lg is what makes the category cell truncate instead of
+    // pushing the row wider than its container.
+    expect(html).toContain("lg:table-fixed");
+  });
 });
 
 describe("Categorías page (S4, S6, S7)", () => {

@@ -8,6 +8,7 @@ import {
   parsePesosToCents,
   slugify,
   stockSummary,
+  stockUnits,
   validateProductWrite,
   validateStock,
   validateVariantWrite,
@@ -106,6 +107,31 @@ describe("stockSummary", () => {
 
   it("says so plainly when no sizes exist yet", () => {
     expect(stockSummary([])).toBe("Sin talles cargados");
+  });
+});
+
+describe("stockUnits", () => {
+  it("adds up the units a shopper can actually buy", () => {
+    expect(
+      stockUnits([
+        { stock: 3, isActive: true },
+        { stock: 0, isActive: true },
+        { stock: 2, isActive: true },
+      ]),
+    ).toBe(5);
+  });
+
+  it("does not count a paused variant, even when it still has stock (S9)", () => {
+    expect(
+      stockUnits([
+        { stock: 2, isActive: true },
+        { stock: 5, isActive: false },
+      ]),
+    ).toBe(2);
+  });
+
+  it("is zero when nothing is offered", () => {
+    expect(stockUnits([])).toBe(0);
   });
 });
 

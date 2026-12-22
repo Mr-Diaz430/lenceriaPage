@@ -54,6 +54,7 @@ export type AdminProductListItem = {
   priceCents: number;
   status: AdminProductStatus;
   stockSummary: string;
+  stockUnits: number;
 };
 
 export type AdminProductDetail = {
@@ -205,6 +206,18 @@ export function stockSummary(
 
   if (sizes.size === 0) return "Sin talles cargados";
   return `${sizesWithStock.size} de ${sizes.size} talles con stock`;
+}
+
+/**
+ * Available units for the list (S9): the sum of `stock` over the product's
+ * active variants only. A paused variant is hidden from the storefront even
+ * with stock, so it does not count — the same `isActive` rule `stockSummary`
+ * applies. `0` means the shelf is empty and the list shows "Sin stock".
+ */
+export function stockUnits(
+  rows: ReadonlyArray<Pick<AdminProductVariant, "stock" | "isActive">>,
+): number {
+  return rows.reduce((total, row) => (row.isActive ? total + row.stock : total), 0);
 }
 
 /** One comparable key per size+color, the way the schema's unique index sees it. */
@@ -414,6 +427,7 @@ function toListItem(row: Product & { category: Category; variants: Variant[] }):
     priceCents: row.priceCents,
     status: row.status,
     stockSummary: stockSummary(row.variants),
+    stockUnits: stockUnits(row.variants),
   };
 }
 

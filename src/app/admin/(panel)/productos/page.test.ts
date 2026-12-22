@@ -38,6 +38,7 @@ const ITEMS: AdminProductListItem[] = [
     priceCents: 1_250_000,
     status: "active",
     stockSummary: "3 de 3 talles con stock",
+    stockUnits: 3,
   },
   {
     id: 8,
@@ -47,6 +48,7 @@ const ITEMS: AdminProductListItem[] = [
     priceCents: 450_000,
     status: "draft",
     stockSummary: "Sin talles cargados",
+    stockUnits: 0,
   },
   {
     id: 9,
@@ -56,6 +58,7 @@ const ITEMS: AdminProductListItem[] = [
     priceCents: 980_000,
     status: "archived",
     stockSummary: "0 de 2 talles con stock",
+    stockUnits: 4,
   },
 ];
 
@@ -91,11 +94,39 @@ describe("ProductList table (S3)", () => {
       expect(html, item.name).toContain(`/admin/productos/${item.id}`);
       expect(html, item.name).toContain(item.name);
       expect(html, item.name).toContain(item.categoryName);
-      expect(html, item.name).toContain(item.stockSummary);
     }
     expect(html).toContain("$12.500");
     expect(html).toContain("$4.500");
     expect(html).toContain("$9.800");
+  });
+
+  it("renders the stock column as a bare number, never the talles phrase (S9)", () => {
+    const html = renderToStaticMarkup(ProductList({ items: ITEMS }));
+
+    // Only the number reaches the list; the fixture still carries the old text
+    // on purpose, so its absence proves the list stopped rendering it.
+    expect(html).toContain(">3<");
+    expect(html).toContain(">4<");
+    expect(html).not.toContain("talles con stock");
+    expect(html).not.toContain("Sin talles cargados");
+  });
+
+  it('says "Sin stock" when no units are available (S9)', () => {
+    const html = renderToStaticMarkup(ProductList({ items: ITEMS }));
+
+    expect(html).toContain("Sin stock");
+  });
+
+  it("widens the desktop table past the panel column from lg, leaving the phone list alone (S8)", () => {
+    const html = renderToStaticMarkup(ProductList({ items: ITEMS }));
+
+    // The shell centers itself on the panel column and grows past it from lg.
+    expect(html).toContain("lg:relative lg:left-1/2 lg:-translate-x-1/2");
+    expect(html).toContain("lg:w-[min(calc(100vw-4rem),64rem)]");
+    // The breakout sits on the desktop shell only; the phone list keeps its own.
+    expect(html).toContain("sm:block lg:relative");
+    // Fixed layout at lg is what makes the name/category cells truncate.
+    expect(html).toContain("lg:table-fixed");
   });
 
   it("shows a badge for published, draft and archived products", () => {

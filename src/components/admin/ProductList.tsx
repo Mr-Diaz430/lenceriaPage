@@ -1,6 +1,7 @@
 import Link from "next/link";
 import type { AdminProductListItem, AdminProductStatus } from "@/lib/admin-products";
 import { formatArs } from "@/lib/money";
+import { cn } from "@/lib/cn";
 import { Badge, type BadgeTone } from "@/components/ui/Badge";
 import { buttonClass } from "@/components/ui/Button";
 import { BagIcon } from "@/components/ui/icons";
@@ -17,6 +18,10 @@ const STATUS_LABELS: Record<AdminProductStatus, { label: string; tone: BadgeTone
  * product collapses into a stacked, full-width target so the list stays
  * readable without horizontal scrolling (S7). Photos belong to a later task, so
  * a neutral placeholder stands where a thumbnail will go.
+ *
+ * S8: from `lg` up the desktop shell breaks out of the panel's narrow column
+ * and centers itself, so the five columns get room to breathe. S9: the stock
+ * cell shows the bare count of active units, or "Sin stock" at zero.
  */
 export function ProductList({ items }: { items: AdminProductListItem[] }) {
   return (
@@ -46,7 +51,7 @@ export function ProductList({ items }: { items: AdminProductListItem[] }) {
                       <span className="font-medium text-ink tabular-nums">
                         {formatArs(item.priceCents)}
                       </span>
-                      <span className="truncate text-ink-soft">{item.stockSummary}</span>
+                      <StockValue units={item.stockUnits} className="truncate" />
                     </span>
                     <span className="shrink-0 text-xs font-medium text-gold">
                       Editar <span aria-hidden>›</span>
@@ -60,23 +65,23 @@ export function ProductList({ items }: { items: AdminProductListItem[] }) {
       </ul>
 
       {/* Tablet and up (S3): a table with one row per product. */}
-      <div className="hidden overflow-hidden rounded-3xl border border-line bg-white/80 shadow-soft sm:block">
-        <table className="w-full border-collapse text-left text-sm">
+      <div className="hidden overflow-hidden rounded-3xl border border-line bg-white/80 shadow-soft sm:block lg:relative lg:left-1/2 lg:-translate-x-1/2 lg:w-[min(calc(100vw-4rem),64rem)]">
+        <table className="w-full border-collapse text-left text-sm lg:table-fixed">
           <thead>
             <tr className="border-b border-line text-[0.65rem] tracking-[0.16em] text-ink-soft uppercase">
-              <th scope="col" className="px-4 py-3 font-medium">
+              <th scope="col" className="px-4 py-3 font-medium lg:w-[34%] lg:px-6">
                 Producto
               </th>
-              <th scope="col" className="px-4 py-3 font-medium">
+              <th scope="col" className="px-4 py-3 font-medium lg:px-6">
                 Precio
               </th>
-              <th scope="col" className="px-4 py-3 font-medium">
+              <th scope="col" className="px-4 py-3 font-medium lg:px-6">
                 Stock
               </th>
-              <th scope="col" className="px-4 py-3 font-medium">
+              <th scope="col" className="px-4 py-3 font-medium lg:px-6">
                 Estado
               </th>
-              <th scope="col" className="px-4 py-3 text-right font-medium">
+              <th scope="col" className="px-4 py-3 text-right font-medium lg:px-6">
                 Acción
               </th>
             </tr>
@@ -89,7 +94,7 @@ export function ProductList({ items }: { items: AdminProductListItem[] }) {
                   key={item.id}
                   className="border-b border-line/70 transition-colors last:border-0 hover:bg-blush/30"
                 >
-                  <td className="px-4 py-3">
+                  <td className="px-4 py-3 lg:px-6">
                     <Link href={`/admin/productos/${item.id}`} className="flex items-center gap-3">
                       <ProductThumb />
                       <span className="min-w-0">
@@ -102,14 +107,16 @@ export function ProductList({ items }: { items: AdminProductListItem[] }) {
                       </span>
                     </Link>
                   </td>
-                  <td className="px-4 py-3 font-medium text-ink tabular-nums">
+                  <td className="px-4 py-3 font-medium text-ink tabular-nums lg:px-6 lg:whitespace-nowrap">
                     {formatArs(item.priceCents)}
                   </td>
-                  <td className="px-4 py-3 text-ink-soft">{item.stockSummary}</td>
-                  <td className="px-4 py-3">
+                  <td className="px-4 py-3 lg:px-6 lg:whitespace-nowrap">
+                    <StockValue units={item.stockUnits} />
+                  </td>
+                  <td className="px-4 py-3 lg:px-6 lg:whitespace-nowrap">
                     <Badge tone={status.tone}>{status.label}</Badge>
                   </td>
-                  <td className="px-4 py-3 text-right">
+                  <td className="px-4 py-3 text-right lg:px-6 lg:whitespace-nowrap">
                     <Link
                       href={`/admin/productos/${item.id}`}
                       aria-label={`Editar ${item.name}`}
@@ -126,6 +133,17 @@ export function ProductList({ items }: { items: AdminProductListItem[] }) {
       </div>
     </>
   );
+}
+
+/**
+ * The Stock value (S9): the bare count of units a shopper can buy, or
+ * "Sin stock" at zero. The old "N de M talles con stock" line is gone.
+ */
+function StockValue({ units, className }: { units: number; className?: string }) {
+  if (units <= 0) {
+    return <span className={cn("text-rose-deep", className)}>Sin stock</span>;
+  }
+  return <span className={cn("text-ink-soft tabular-nums", className)}>{units}</span>;
 }
 
 /** The neutral thumbnail stand-in: BagIcon on cream, as before (S3). */
