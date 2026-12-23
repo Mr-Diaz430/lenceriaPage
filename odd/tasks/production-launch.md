@@ -14,7 +14,8 @@ the launch plan (`S2`): it records what is verified, what must be done, and who 
 - Provisional brand: name "LenceriaWeb" and WhatsApp "+543814728682" are single-sourced in `src/config/site.ts`; README states "Every brand value in this repository ... is **provisional**".
 - Scripts in `package.json`: `dev`, `build`, `check:bundle`, `start`, `lint`, `format`, `typecheck`, `test`, `test:watch`, `db:generate`, `db:migrate`, `db:seed`, `db:up`, `db:down`, `admin:credentials`.
 - Tests: Vitest (`vitest.config.ts`) includes `src/**/*.test.ts`; `*.integration.test.ts` suites (for example `src/lib/orders.integration.test.ts`) connect to a real Postgres through `databaseUrl()`.
-- Git: branches `main` plus `feat/stage-1-storefront` … `feat/stage-4-admin-tables`; `main` is at `68743c5`, fast-forwarded from `efe7a2b` by T2 (L3); the work units of this session live on `feat/stage-4-admin-tables` and are not yet on `main`; no tag exists because the release tag was deferred to T15; this document is the only untracked file.
+- Git: branches `main` plus `feat/stage-1-storefront` … `feat/stage-4-admin-tables`; `main` is at `68743c5`, fast-forwarded from `efe7a2b` by T2 (L3); the work units of this session live on `feat/stage-4-admin-tables` and are not yet on `main`; no tag exists because the release tag was deferred to T15; the plan document is tracked, committed in `6e41968`, and this session's work sits on `feat/stage-4-admin-tables` ahead of `main`.
+- `verify:` Commit `745d538` (T22) makes the session verification require the owner subject, not only a valid signature; the candidate `68743c5..745d538` passed the native review on the first pass with no correction (L11).
 - CI: `.github/workflows/ci.yml` (T4, `f4a9dc9`) runs one job on push and pull request to `main` with a `postgres:17` service container: install (`npm ci`), typecheck, lint, migrate (`npm run db:migrate`), test and build. It has not run on GitHub yet because nothing has been pushed.
 - Env names documented in README: `DATABASE_URL`, `CLOUDINARY_CLOUD_NAME`, `CLOUDINARY_API_KEY`, `CLOUDINARY_API_SECRET`, `ADMIN_PASSWORD_HASH`, `ADMIN_SESSION_SECRET`, `SITE_URL` (the canonical public base URL that sitemap and robots entries are built from, with no domain hardcoded); `.gitignore` excludes `.env*`.
 - Auth: single account with a scrypt hash and an HMAC-signed http-only cookie (`src/lib/auth.ts`: `httpOnly`, path `/`, `sameSite: "lax"`, `secure` parameterized, 30-day `maxAge`); the failed-login throttle allows 5 attempts per 15 minutes per client key and is stored in the `login_attempts` table (`src/db/schema.ts`, migration `drizzle/0003_boring_thing.sql`), so it holds across serverless instances.
@@ -46,6 +47,7 @@ the launch plan (`S2`): it records what is verified, what must be done, and who 
 - **S19** — Login throttling must hold across serverless instances and must not depend on per-process memory: a module-scope in-memory `Map` gives each instance its own counter and a redeploy resets it, so the deployed account must not rely on it. The module-scope in-memory limiter in `src/app/actions/auth.ts` was the defect T18 removed.
 - **S20** — Server actions carry verified CSRF protection, and the installed dependency tree has a recorded audit result.
 - **S21** — `verifySession` in `src/lib/auth.ts` proves that a session was validly signed; it must also prove the signed subject is the owner, so a future second subject cannot inherit the panel by accident.
+- **S22** — Every non-blocking finding of the native review is either fixed in a named follow-up task or explicitly accepted with a stated reason; none is silently dropped. A follow-up task names the finding ids it covers.
 
 ## Tasks
 
@@ -70,7 +72,22 @@ the launch plan (`S2`): it records what is verified, what must be done, and who 
 - [x] T19 — Verify CSRF protection on server actions and run a dependency audit | Spec: S20 | Route: writer | Commit: — (audit only, no code change; evidence in L10)
 - [ ] T20 — Fill the seller's legal identity in src/config/legal.ts before launch | Spec: S12 | Route: human | Commit: —
 - [ ] T21 — Pin the nested esbuild to a patched version through npm overrides and re-verify db:generate and db:migrate | Spec: S20 | Route: writer | Commit: —
-- [ ] T22 — Require the owner subject in the session verification, not only a valid signature | Spec: S21 | Route: writer | Commit: —
+- [x] T22 — Require the owner subject in the session verification, not only a valid signature | Spec: S21 | Route: writer | Commit: 745d538
+- [ ] T23 — Index window_started_at and make the throttle prune bounded | Spec: S19, S22 | Route: writer | Commit: —
+- [ ] T24 — Make the canonical base URL fail loudly outside Vercel instead of falling back to localhost | Spec: S18, S22 | Route: writer | Commit: —
+- [ ] T25 — Cover the login action's fail-closed paths with tests and decide whether the outage message must be indistinguishable from a wrong password | Spec: S11, S19, S22 | Route: writer | Commit: —
+- [ ] T26 — Make the prune's best-effort nature and the store's lazy resolution explicit in code, and state the prune/upsert race | Spec: S19, S22 | Route: writer | Commit: —
+- [ ] T27 — Normalize the base URL in one place instead of two | Spec: S18, S22 | Route: writer | Commit: —
+- [ ] T28 — Make sitemap ordering deterministic for byte-stable responses | Spec: S18, S22 | Route: writer | Commit: —
+- [ ] T29 — Record the CI credential scope in the workflow and confirm the seed's closeDb ordering on refusal | Spec: S22 | Route: writer | Commit: —
+- [ ] T30 — Assert the security headers on a real response, not only on the pure function | Spec: S11, S22 | Route: writer | Commit: —
+
+## Outstanding
+
+- Blocked on accounts or owner data: T5 Neon, T6 Vercel, T7 domain, T9 real catalog and photos, T13 backups and restore drill, T20 legal identity, T12 an observability vendor.
+- Ready to execute now: T21, T23, T24, T25, T26, T27, T28, T29, T30.
+- Waiting on the deployed environment: T14 rehearsal, T15 launch.
+- Launch order: snapshot, then `DATABASE_URL=<direct> npm run db:migrate` for `0003`, then deploy `main`; skipping the migration breaks the admin login, which fails closed.
 
 ## Log
 
@@ -125,3 +142,27 @@ The throttle moved into `login_attempts` (one row per client key, fixed window, 
 ### L10 — T19 evidence
 
 No CSRF defect found; Next.js 16.5.3 compares the request `Origin` to `Host` for server actions and fails closed on mismatch, `serverActions.allowedOrigins` is absent (the secure empty default), and all 17 admin mutations call `requireAdmin()` as their first statement before any write. Nothing trusts a client-shaped authorization or price. Dependency audit: `{"info":0,"low":0,"moderate":4,"high":0,"critical":0,"total":4}` over 567 dependencies; the four moderates are one advisory, `GHSA-67mh-4wv8-2f99` on `esbuild <=0.24.2` pulled transitively by `drizzle-kit`, a devDependency that neither the build nor the runtime reaches. npm's only offered fix is a breaking downgrade of `drizzle-kit`; the acceptable alternative is an overrides pin (T21). Residuals recorded, not defects: the session check proves a valid signature but not the owner subject (T22), and the throttle keys on the first `x-forwarded-for` hop.
+
+### L11 — native review result
+
+Native review lineage `review-9232ee4ebdd5d07b`, target `sha256:859e08389b35bea60e64c7af1730fe30fab099282a0ceb11cf57bcce0fc766ea`, tier `high`: 33 changed files, 3118 changed lines, correction budget 200. Outcome: approved on the first pass with no correction; the acknowledgement completed and the authority is burned under `gentle-ai.review-acknowledged/v1`. Delivery remains ordinary repository policy. Four lenses ran through the Pi host relay: `review-risk`, `review-resilience`, `review-readability`, `review-reliability`.
+
+Fifteen advisory findings, all non-blocking and informational; in the provider's own note they are separate later work, never a reason to re-run the review on this candidate:
+
+- R1-CI-CREDENTIALS, risk, `.github/workflows/ci.yml:19-22`, SUGGESTION → T29
+- R1-THROTTLE-PRUNE-RACE, risk, `src/lib/login-throttle.ts:100-118`, WARNING → T26
+- R2-001, readability, `src/lib/login-throttle.ts:71-73`, SUGGESTION → T26
+- R2-002, readability, `src/lib/login-throttle.ts:96-112`, SUGGESTION → T26
+- R2-003, readability, `src/lib/sitemap.ts:47-52`, SUGGESTION → T27
+- R3-1, reliability, `src/db/seed.ts:232-236`, WARNING → T29
+- R3-2, reliability, `src/app/actions/auth.ts:49-56`, WARNING → T25
+- R3-3, reliability, `src/app/actions/auth.ts:67-70`, WARNING → T25
+- R3-4, reliability, `src/lib/login-throttle.ts:104-115`, WARNING → T23
+- R3-5, reliability, `src/lib/sitemap.ts:78-100`, SUGGESTION → T28
+- R3-6, reliability, `src/lib/login-throttle.ts:20-32`, SUGGESTION → T26
+- R3-7, reliability, `src/lib/security-headers.ts:36-46`, SUGGESTION → T30
+- R4-001, resilience, `src/lib/login-throttle.ts:106-108`, WARNING → T23
+- R4-002, resilience, `src/app/actions/auth.ts:61-64`, WARNING → T25
+- R4-003, resilience, `src/lib/sitemap.ts:55-58`, WARNING → T24
+
+The two that could actually bite: R4-001 — the unindexed prune on every failed login lets an attacker rotating `x-forwarded-for` slow every login toward the serverless timeout; R4-003 — `siteBaseUrl` returns `http://localhost:3000` on any deployment that is not Vercel, so `robots.txt` and `sitemap.xml` would advertise localhost.
