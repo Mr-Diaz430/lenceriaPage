@@ -135,7 +135,10 @@ export function createSessionToken(
 /**
  * Verifies a session token against `secret` with a timing-safe comparison of the
  * decoded signature, and rejects a tampered, malformed, differently-signed or
- * expired token by returning `null` (S3). Never throws on hostile input.
+ * expired token by returning `null` (S3). A validly signed token is accepted
+ * only for `ADMIN_SESSION_SUBJECT`: a signature proves who signed, not which
+ * subject the panel belongs to, so any other subject is denied (S21). Never
+ * throws on hostile input.
  */
 export function verifySession(
   token: string | undefined,
@@ -164,6 +167,7 @@ export function verifySession(
   if (typeof payload !== "object" || payload === null) return null;
   const { sub, exp } = payload as { sub?: unknown; exp?: unknown };
   if (typeof sub !== "string" || typeof exp !== "number" || !Number.isFinite(exp)) return null;
+  if (sub !== ADMIN_SESSION_SUBJECT) return null;
   if (exp <= now) return null;
 
   return { sub, exp };
@@ -189,51 +193,6 @@ export function sessionCookieOptions(secure: boolean): SessionCookieOptions {
     sameSite: "lax",
     secure,
     maxAge: SESSION_MAX_AGE_SECONDS,
-  };
-}
-
-/** A per-client failed-login throttle (S3): enough to blunt online guessing. */
-export type LoginThrottle = {
-  /** True while `key` already spent the whole attempt budget inside the window. */
-  isBlocked: (key: string, now?: number) => boolean;
-  /** Records one failed attempt for `key`. */
-  recordFailure: (key: string, now?: number) => void;
-  /** Forgets every attempt for `key` (called on a successful login). */
-  clear: (key: string) => void;
-};
-
-export type LoginThrottleOptions = {
-  limit?: number;
-  windowMs?: number;
-};
-
-/**
- * In-memory sliding-window throttle. Defaults: 5 failed attempts per 15 minutes
- * per client. It is intentionally process-local (a single-instance deployment),
- * with an injectable clock so the behaviour is deterministic in tests.
- */
-export function createLoginThrottle(options: LoginThrottleOptions = {}): LoginThrottle {
-  const limit = options.limit ?? 5;
-  const windowMs = options.windowMs ?? 15 * 60 * 1000;
-  const failures = new Map<string, number[]>();
-
-  function recent(key: string, now: number): number[] {
-    const stamps = (failures.get(key) ?? []).filter((stamp) => now - stamp < windowMs);
-    if (stamps.length > 0) failures.set(key, stamps);
-    else failures.delete(key);
-    return stamps;
-  }
-
-  return {
-    isBlocked(key, now = Date.now()) {
-      return recent(key, now).length >= limit;
-    },
-    recordFailure(key, now = Date.now()) {
-      failures.set(key, [...recent(key, now), now]);
-    },
-    clear(key) {
-      failures.delete(key);
-    },
   };
 }
 

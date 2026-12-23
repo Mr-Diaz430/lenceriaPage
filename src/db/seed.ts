@@ -11,8 +11,13 @@
  * Relative imports carry explicit `.ts` extensions so plain `node` can run this
  * file without a transpiler.
  */
+// First import: loads the `.env*` files this CLI entry point reads. `@/db` itself
+// never loads them, so the app and the test suites keep resolving what Next
+// resolved.
+import "./load-env.ts";
 import { closeDb, getDb } from "./index.ts";
 import { categories, categorySlugs, productImages, products, variants } from "./schema.ts";
+import { ProductionSeedRefusedError, assertSeedAllowed } from "./seed-guard.ts";
 
 type SeedProduct = {
   slug: string;
@@ -171,6 +176,10 @@ function variantsFor(product: SeedProduct) {
 }
 
 async function seed(): Promise<void> {
+  // Refuse before opening a connection or touching any row: this seed resets
+  // the catalog tables and the real catalog only exists in production.
+  assertSeedAllowed();
+
   const db = getDb();
 
   await db.transaction(async (tx) => {
@@ -224,7 +233,11 @@ async function seed(): Promise<void> {
 
 seed()
   .catch((error: unknown) => {
-    console.error("Falló el seed:", error);
+    if (error instanceof ProductionSeedRefusedError) {
+      console.error(error.message);
+    } else {
+      console.error("Falló el seed:", error);
+    }
     process.exitCode = 1;
   })
   .finally(closeDb);

@@ -6,14 +6,15 @@
   "scripts": {
     "dev": "next dev",
     "build": "next build",
+    "check:bundle": "node scripts/check-client-bundle.ts",
     "start": "next start",
     "lint": "eslint",
     "format": "prettier --write .",
-    "typecheck": "tsc --noEmit",
+    "typecheck": "next typegen && tsc --noEmit",
     "test": "vitest run",
     "test:watch": "vitest",
     "db:generate": "drizzle-kit generate",
-    "db:migrate": "drizzle-kit migrate",
+    "db:migrate": "node src/db/migration-guard.ts && drizzle-kit migrate",
     "db:seed": "node src/db/seed.ts",
     "admin:credentials": "node scripts/admin-credentials.ts",
     "db:up": "docker compose up -d",
@@ -39,5 +40,10 @@
     "tailwindcss": "4.3.5",
     "typescript": "^5.9",
     "vitest": "5.1.2"
+  },
+  "overrides": {
+    "@esbuild-kit/core-utils": {
+      "esbuild": "0.25.12"
+    }
   }
 }
