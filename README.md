@@ -219,7 +219,7 @@ surfaces before shipping.
 | `npm run check:bundle` | Post-build scan of `.next/static` for server-only secret names (`CLOUDINARY_API_SECRET`, `ADMIN_PASSWORD_HASH`, `ADMIN_SESSION_SECRET`); exits non-zero on a leak. Run after `npm run build` |
 | `npm run start` | Serve the production build |
 | `npm run lint` | ESLint |
-| `npm run typecheck` | TypeScript, no emit |
+| `npm run typecheck` | Generate the Next.js route types (`next typegen`), then type-check with `tsc --noEmit`. The generation step is required on a fresh clone, where no `.next/types` exists yet |
 | `npm test` | Unit tests (Vitest) |
 | `npm run format` | Prettier |
 | `npm run db:up` | Start the local Postgres |
