@@ -83,14 +83,14 @@ the launch plan (`S2`): it records what is verified, what must be done, and who 
 - [x] T30 — Assert the security headers on a real response, not only on the pure function | Spec: S11, S22 | Route: writer | Commit: 927a0b3
 - [x] T31 — Resolve one database from one place and refuse a migration whose target was never named | Spec: S9 | Route: writer | Commit: cc8c77b
 - [ ] T32 — Give Preview its own Neon branch and remove `DATABASE_URL` from the Preview environment, so a preview cannot write to the live catalogue | Spec: S6, S7 | Route: human | Commit: —
-- [ ] T33 — Set `SITE_URL` to the canonical host and prove it in the served `robots.txt` and `sitemap.xml` | Spec: S17, S18 | Route: writer | Commit: —
+- [x] T33 — Set `SITE_URL` to the canonical host and prove it in the served `robots.txt` and `sitemap.xml` | Spec: S17, S18 | Route: writer | Commit: — (config only; evidence in L16)
 - [ ] T34 — Pin the project's Node.js version to the 22 LTS line instead of 26.x | Spec: S5 | Route: human | Commit: —
 
 ## Outstanding
 
 - Closed by the first production deployment: T6 (see L15).
 - Blocked on accounts or owner data: T5 — the Neon project is provisioned and migrated, so only its preview branch strategy remains, now tracked as T32; T7 real domain, deferred by the owner who is using the `vercel.app` host for now; T9 real catalogue and photos; T13 backups and restore drill; T20 legal identity; T12 an observability vendor; T34 the Node version pin.
-- Ready to execute now: T33, the `SITE_URL` correction the served sitemap exposed (L15).
+- Closed since: T33 (L16).
 - Waiting on the deployed environment: T14 rehearsal — it needs T32 first, because a preview currently resolves the production database; T15 launch.
 - Known and deliberately not addressed: `eslint@10` against plugins that declare a peer of `^9`. Install-time warnings only on Vercel, no effect on the build.
 - Resolved by T31: the two `DATABASE_URL` resolutions from L13 are reconciled and guarded (L14). Nothing is open for it.
@@ -243,3 +243,11 @@ Two defects the verification found and did not paper over:
 - **`DATABASE_URL` is set in Preview as well as Production**, so any preview writes to the live catalogue. Tracked as T32; the fix is a Neon branch for Preview, not hand-editing the variable.
 
 Deferred by the owner: the real domain (T7), who is using the `vercel.app` host for now.
+
+### L16 — SITE_URL was wrong in a way the dashboard did not show
+
+The stored `SITE_URL` was reported as already pointing at `https://lenceriapage.vercel.app`, but the served `robots.txt` and `sitemap.xml` kept advertising `https://vercel.app` — including after the owner redeployed, which ruled out a stale build and pointed at the stored value itself. Both routes are `force-dynamic`, so they read the variable per request and cannot serve a value baked at build time.
+
+Rather than keep comparing what the dashboard displayed with what the site emitted, the value was overwritten through the CLI (`vercel env add SITE_URL production --force`) and the deployment rebuilt (`vercel redeploy`, 45s). The served output then matched: `Sitemap: https://lenceriapage.vercel.app/sitemap.xml`, one host across every `<loc>`, and `/` still 200.
+
+Worth keeping: the dashboard was not lying, it was showing a masked secret. A `Secret`-type variable renders as hidden in both the list and `vercel env pull`, so the only trustworthy check was the HTTP response. Also noted, not fixed: `SITE_URL` in Preview did not take the same overwrite and still carries its earlier value, which T32 obsoletes anyway when Preview gets its own Neon branch.
