@@ -1,0 +1,69 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  ci:
+    name: Install, typecheck, lint, test, build
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+
+    # `DATABASE_URL` reaches every step below through this job-level env, and the
+    # host port maps the service container's 5432 to localhost.
+    env:
+      DATABASE_URL: postgres://lenceria:lenceria@localhost:5432/lenceria
+
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_USER: lenceria
+          POSTGRES_PASSWORD: lenceria
+          POSTGRES_DB: lenceria
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U lenceria -d lenceria"
+          --health-interval 5s
+          --health-timeout 3s
+          --health-retries 10
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Typecheck
+        run: npm run typecheck
+
+      - name: Lint
+        run: npm run lint
+
+      # Migrations run before the tests and the build: the integration suites
+      # need the schema, and `next build` prerenders `/_not-found`, which
+      # queries the database. The production build needs a reachable Postgres.
+      - name: Apply database migrations
+        run: npm run db:migrate
+
+      - name: Test
+        run: npm test
+
+      - name: Build
+        run: npm run build
