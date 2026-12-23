@@ -135,7 +135,10 @@ export function createSessionToken(
 /**
  * Verifies a session token against `secret` with a timing-safe comparison of the
  * decoded signature, and rejects a tampered, malformed, differently-signed or
- * expired token by returning `null` (S3). Never throws on hostile input.
+ * expired token by returning `null` (S3). A validly signed token is accepted
+ * only for `ADMIN_SESSION_SUBJECT`: a signature proves who signed, not which
+ * subject the panel belongs to, so any other subject is denied (S21). Never
+ * throws on hostile input.
  */
 export function verifySession(
   token: string | undefined,
@@ -164,6 +167,7 @@ export function verifySession(
   if (typeof payload !== "object" || payload === null) return null;
   const { sub, exp } = payload as { sub?: unknown; exp?: unknown };
   if (typeof sub !== "string" || typeof exp !== "number" || !Number.isFinite(exp)) return null;
+  if (sub !== ADMIN_SESSION_SUBJECT) return null;
   if (exp <= now) return null;
 
   return { sub, exp };

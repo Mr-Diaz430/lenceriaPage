@@ -70,6 +70,13 @@ describe("session tokens", () => {
     expect(verifySession(token, SECRET, 999)?.sub).toBe("owner");
   });
 
+  it("rejects a validly signed session whose subject is not the owner", () => {
+    const token = createSessionToken("intruso", SECRET);
+
+    expect(verifySession(token, SECRET)).toBeNull();
+    expect(verifySession(signSession({ sub: "otro", exp: Date.now() + 60_000 }, SECRET), SECRET)).toBeNull();
+  });
+
   it("rejects a cookie signed with a different secret", () => {
     const token = createSessionToken("owner", SECRET);
 
