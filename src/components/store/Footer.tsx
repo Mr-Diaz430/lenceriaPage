@@ -44,6 +44,21 @@ export async function Footer() {
                 Envíos y cambios
               </Link>
             </li>
+            <li>
+              <Link href="/terminos" className="hover:text-ink">
+                Términos y condiciones
+              </Link>
+            </li>
+            <li>
+              <Link href="/privacidad" className="hover:text-ink">
+                Privacidad
+              </Link>
+            </li>
+            <li>
+              <Link href="/arrepentimiento" className="hover:text-ink">
+                Arrepentimiento
+              </Link>
+            </li>
           </ul>
           <p className="text-sm text-ink-soft">Armás el pedido acá y lo terminamos de coordinar por WhatsApp.</p>
           <a
