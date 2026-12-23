@@ -56,7 +56,7 @@ the launch plan (`S2`): it records what is verified, what must be done, and who 
 - [x] T3 — Get typecheck, lint, unit tests and the production build green on main, recording the observed command output | Spec: S4 | Route: writer | Commit: recorded in L4
 - [x] T4 — Add GitHub Actions CI covering install, typecheck, lint, unit tests, production build, and the integration suites against a Postgres service container | Spec: S5 | Route: writer | Commit: f4a9dc9
 - [ ] T5 — Provision the Neon production project plus a preview branch strategy, and record the pooled and direct connection strings | Spec: S6 | Route: human | Commit: —
-- [ ] T6 — Create the Vercel project linked to main and set every environment variable per environment | Spec: S7 | Route: human | Commit: —
+- [x] T6 — Create the Vercel project linked to main and set every environment variable per environment | Spec: S7 | Route: human | Commit: — (owner; evidence in L15)
 - [ ] T7 — Point the real domain at the deployment with DNS, canonical redirects and TLS verification | Spec: S8 | Route: human | Commit: —
 - [x] T8 — Define the production migration procedure (direct URL, explicit pre-deploy step, never during build, snapshot first) and make db:seed refuse to run against production | Spec: S9 | Route: writer | Commit: 63c809a
 - [ ] T9 — Replace the provisional brand data with the owner's real name, WhatsApp number, categories, products and Cloudinary photos, and remove the placeholder seed images | Spec: S10 | Route: human | Commit: —
@@ -82,12 +82,17 @@ the launch plan (`S2`): it records what is verified, what must be done, and who 
 - [x] T29 — Record the CI credential scope in the workflow and confirm the seed's closeDb ordering on refusal | Spec: S22 | Route: writer | Commit: f95f642
 - [x] T30 — Assert the security headers on a real response, not only on the pure function | Spec: S11, S22 | Route: writer | Commit: 927a0b3
 - [x] T31 — Resolve one database from one place and refuse a migration whose target was never named | Spec: S9 | Route: writer | Commit: cc8c77b
+- [ ] T32 — Give Preview its own Neon branch and remove `DATABASE_URL` from the Preview environment, so a preview cannot write to the live catalogue | Spec: S6, S7 | Route: human | Commit: —
+- [ ] T33 — Set `SITE_URL` to the canonical host and prove it in the served `robots.txt` and `sitemap.xml` | Spec: S17, S18 | Route: writer | Commit: —
+- [ ] T34 — Pin the project's Node.js version to the 22 LTS line instead of 26.x | Spec: S5 | Route: human | Commit: —
 
 ## Outstanding
 
-- Blocked on accounts or owner data: T5 Neon, T6 Vercel, T7 domain, T9 real catalog and photos, T13 backups and restore drill, T20 legal identity, T12 an observability vendor.
-- Ready to execute now: none. Every writer-route task that did not need an external account or owner data is closed: T21 and T23–T30 (see L12).
-- Waiting on the deployed environment: T14 rehearsal, T15 launch.
+- Closed by the first production deployment: T6 (see L15).
+- Blocked on accounts or owner data: T5 — the Neon project is provisioned and migrated, so only its preview branch strategy remains, now tracked as T32; T7 real domain, deferred by the owner who is using the `vercel.app` host for now; T9 real catalogue and photos; T13 backups and restore drill; T20 legal identity; T12 an observability vendor; T34 the Node version pin.
+- Ready to execute now: T33, the `SITE_URL` correction the served sitemap exposed (L15).
+- Waiting on the deployed environment: T14 rehearsal — it needs T32 first, because a preview currently resolves the production database; T15 launch.
+- Known and deliberately not addressed: `eslint@10` against plugins that declare a peer of `^9`. Install-time warnings only on Vercel, no effect on the build.
 - Resolved by T31: the two `DATABASE_URL` resolutions from L13 are reconciled and guarded (L14). Nothing is open for it.
 - Not open as tasks, recorded as follow-ups from the T31 verification: a parity test pinning `effectiveDatabaseHosts` against the driver's own host list, and the two findings R3-003 and R4-002 from the native review.
 - Launch order: snapshot, then `DATABASE_URL=<direct> npm run db:migrate` for `0003`, then deploy `main`; skipping the migration breaks the admin login, which fails closed.
@@ -218,3 +223,23 @@ The verdict took three verification rounds, and each of the first two found a re
 **Incident, recorded because it happened.** The first verifier's probe runner did not change directory, so its untargeted batch ran in the live workspace and its integration suites connected to the Neon host named by the local untracked env file. No `db:migrate` and no `db:seed` ran against it, and no explicit remote URL was used. Whether any row was touched is unverified and was not investigated further because investigating means connecting. The impact is bounded by evidence already in this log: the build in L13 failed with `relation "settings" does not exist`, so that database has no schema and an integration write could not have succeeded. Both later verifiers were instructed to isolate into a temp copy before anything could open a socket, and both confirmed the runner's no-cd behaviour themselves.
 
 Follow-ups deliberately not done here, none blocking: a parity test pinning `effectiveDatabaseHosts` against the driver's own host list (the third verifier supplied one), and the two native-review findings R3-003 and R4-002. The `LayoutProps` typecheck failure seen inside the verifier's scratch copies was first recorded here as a copying artefact, because the workspace typecheck exits 0. That conclusion was wrong, and the first real CI run on GitHub rather than a scratch copy disproved it: `.next/types` existed locally from an earlier dev or build run and hid the defect, so `npm run typecheck` was broken for every fresh clone and for CI alike. Fixed by making the script self-sufficient (`next typegen && tsc --noEmit`, per `node_modules/next/dist/docs/app/api-reference/cli/next.md`, which recommends exactly that pair for CI without a build, with the helper generation documented at `config/typescript.md:104-108`). The clean-checkout proof: pre-fix exit 2 with `TS2304: Cannot find name 'LayoutProps'`, post-fix exit 0 with the types generated first.
+
+### L15 — first production deployment: what worked, and what the verification caught
+
+The branch went to `main` in PR #1 (merge `96d5890`) and the CI is green on all four jobs. The first real GitHub Actions run then exposed two latent defects that no local run could have shown, both of the same class — a documented command that never worked in a clean checkout:
+
+1. `npm run typecheck` died on `LayoutProps`, which Next only generates during `next dev`, `next build` or `next typegen`. The local `.next` directory hid it. Fixed by making the script `next typegen && tsc --noEmit` (`5660db1`), proven from a copy of the committed tree that never had `.next`.
+2. `npm test` failed with "the development seed must provide a buyable variant": the job applied migrations but never seeded, so the service container held an empty catalogue. Fixed with a seed step between migrations and tests (`5711c28`). Recorded as debt: those suites assert against the shared, mutable development seed, so they are not hermetic; the durable fix is to insert the fixture inside the transaction they already roll back.
+
+Neon was then migrated with the direct URL and the Vercel build passed, which is the end-to-end proof that the schema exists and the variable points at it. Nothing touched a remote database before that point, by design.
+
+The site did **not** serve, and the diagnosis took longer than it should have because it was inferred from the dashboard instead of read from the project. Two side findings were real but were not the cause: Deployment Protection (Vercel Authentication) was on, which would have blocked every customer, and the `lenceriapage.vercel.app` alias was not bound. Installing the Vercel CLI turned inference into reading, and the root cause was in the project settings: **Framework Preset `Other` with the output directory set to `public`**. Vercel was publishing the `public` folder as a static site and never running Next, so every route answered with the platform's `NOT_FOUND`. The proof was a prediction that held: a file that lives in `public` (`/seed/bombacha-algodon-blanca-1.svg`) returned 200 while `/` and `/icon.svg` returned 404. With the preset on Next.js and a redeploy, the site came up.
+
+Verified on the live host: `/` returns 200; `/icon.svg`, `/robots.txt`, `/sitemap.xml`, `/admin/login` and `/carrito` all return 200; every security header is present and `Strict-Transport-Security` carries **no `preload`**, which is the signature that the response comes from this app and not from Vercel's platform.
+
+Two defects the verification found and did not paper over:
+
+- **`SITE_URL` resolves to `vercel.app`**, so `robots.txt` and `sitemap.xml` advertise a host that is not this site. Tracked as T33. The `sitemap.xml` listing six URLs and no products is correct: production has no catalogue yet, and entries appear as products are loaded in T9.
+- **`DATABASE_URL` is set in Preview as well as Production**, so any preview writes to the live catalogue. Tracked as T32; the fix is a Neon branch for Preview, not hand-editing the variable.
+
+Deferred by the owner: the real domain (T7), who is using the `vercel.app` host for now.
