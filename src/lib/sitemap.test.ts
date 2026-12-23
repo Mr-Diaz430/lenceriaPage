@@ -21,20 +21,43 @@ const PRODUCT = {
   updatedAt: new Date("2026-01-02T03:04:05.000Z"),
 };
 
+/**
+ * The static storefront pages that exist and are indexable (T17, S18): home,
+ * then the informational pages, then the legal pages the footer links.
+ */
+const STATIC_PATHS = [
+  "/",
+  "/quienes-somos",
+  "/envios-y-cambios",
+  "/terminos",
+  "/privacidad",
+  "/arrepentimiento",
+] as const;
+
+const STATIC_URLS = [
+  "https://tienda.example/",
+  "https://tienda.example/quienes-somos",
+  "https://tienda.example/envios-y-cambios",
+  "https://tienda.example/terminos",
+  "https://tienda.example/privacidad",
+  "https://tienda.example/arrepentimiento",
+];
+
 function urls(entries: ReturnType<typeof buildSitemapEntries>): string[] {
   return entries.map((entry) => entry.url);
 }
 
 describe("buildSitemapEntries", () => {
-  it("lists the home page and the static storefront pages under the base (S18)", () => {
+  it("lists every static storefront path exactly once as an absolute URL under the base (S18)", () => {
     const entries = buildSitemapEntries({ baseUrl: BASE_URL, products: [], categories: [] });
+    const result = urls(entries);
 
-    expect(SITEMAP_STATIC_PATHS).toEqual(["/", "/quienes-somos", "/envios-y-cambios"]);
-    expect(urls(entries)).toEqual([
-      "https://tienda.example/",
-      "https://tienda.example/quienes-somos",
-      "https://tienda.example/envios-y-cambios",
-    ]);
+    expect(SITEMAP_STATIC_PATHS).toEqual([...STATIC_PATHS]);
+    expect(result).toEqual(STATIC_URLS);
+    for (const path of SITEMAP_STATIC_PATHS) {
+      const absolute = path === "/" ? `${BASE_URL}/` : `${BASE_URL}${path}`;
+      expect(result.filter((url) => url === absolute)).toHaveLength(1);
+    }
   });
 
   it("includes an active category and excludes an archived one (S18/S1)", () => {

@@ -14,7 +14,14 @@ import type { MetadataRoute } from "next";
  */
 
 /** The static storefront pages that exist and are indexable (T17, S18). */
-export const SITEMAP_STATIC_PATHS = ["/", "/quienes-somos", "/envios-y-cambios"] as const;
+export const SITEMAP_STATIC_PATHS = [
+  "/",
+  "/quienes-somos",
+  "/envios-y-cambios",
+  "/terminos",
+  "/privacidad",
+  "/arrepentimiento",
+] as const;
 
 /** A product row the sitemap needs: its public slug and, when the row carries one, a timestamp. */
 export type SitemapProductRow = {
