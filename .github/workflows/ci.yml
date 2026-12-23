@@ -62,11 +62,21 @@ jobs:
       - name: Lint
         run: npm run lint
 
-      # Migrations run before the tests and the build: the integration suites
-      # need the schema, and `next build` prerenders `/_not-found`, which
-      # queries the database. The production build needs a reachable Postgres.
+      # Migrations run before everything that reads the database, and the seed
+      # runs before the tests: the integration suites need the schema and the
+      # catalog the development seed inserts (for example
+      # `orders.integration.test.ts` buys a variant only the seed provides).
+      # `next build` prerenders `/_not-found`, which queries Postgres, so the
+      # build also needs the schema and a reachable database; it runs after the
+      # seed because the seed belongs to the database setup, even though the
+      # empty-table fallback means it does not depend on the seeded rows. The
+      # service container starts empty on every run, so migrations and seed must
+      # both be reproducible from scratch here.
       - name: Apply database migrations
         run: npm run db:migrate
+
+      - name: Seed the development catalog
+        run: npm run db:seed
 
       - name: Test
         run: npm test

@@ -102,7 +102,9 @@ without: the sitemap and robots routes throw instead of guessing the canonical h
 Migrations and the seed are manual steps around a deploy, never build steps. The build does read
 the database: `next build` prerenders `/_not-found`, which queries Postgres, so the build fails
 with `ECONNREFUSED` when no database is reachable (the CI workflow provisions a `postgres:17`
-service container for exactly this). What must stay outside the build is the **migration** —
+service container for exactly this, applies the migrations, and then seeds the provisional
+catalog before the integration suites run, all against that throwaway container). What must
+stay outside the build is the **migration** —
 writing the schema; a migration in the build would run on every deploy, and concurrent deploys
 would race on the same schema. The order is:
 
