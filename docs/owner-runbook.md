@@ -211,3 +211,120 @@ Para que no lo intentes de gusto:
 - **El panel no responde o se queda pensando**: recargá la página y probá de nuevo. No cargues el
   mismo producto dos veces por las dudas.
 - Lo que ya guardaste queda guardado.
+
+---
+
+## 9. Guardar y recuperar los datos de tu tienda
+
+Todo lo que cargás —productos, stock, pedidos, textos— vive en una base de datos en Neon. Esta
+sección es para dos cosas: **guardar una copia** de esos datos por las dudas, y **volver a esa
+copia** si un día algo sale mal (se cargó mal el catálogo, se cambió algo que no correspondía, y te
+das cuenta recién días después).
+
+Para esta parte hace falta abrir una terminal, que es una ventana negra donde se escriben comandos.
+Si eso te resulta incómodo, pedile a **[CONTACTO TÉCNICO]** que lo haga con vos. Lo que no se puede
+saltear es **hacer el respaldo**: no es algo que se pueda posponer para siempre.
+
+### Por qué no alcanza con lo que hace Neon
+
+Neon guarda sola una copia interna para poder volver atrás, pero en el **plan gratuito** esa copia
+dura **pocas horas** (se cuenta en horas, no en días). Sirve si rompés algo hoy y te das cuenta hoy.
+No sirve si el lunes cargaste mal una tanda de precios y te das cuenta el viernes: para entonces esa
+copia ya no está y no hay de dónde volver. Por eso el respaldo que vale es uno que **guardás vos,
+aparte**: un archivo con toda la base, hecho a mano, que queda en tu poder. No es que Neon esté mal:
+es que el plan no promete más que eso, y la tienda necesita más.
+
+### Cómo hacer el respaldo
+
+1. Pedile a **[CONTACTO TÉCNICO]** el **enlace directo** de la base de producción de Neon. Es el que
+   **no** dice `pooler` en la dirección. El otro enlace, el que dice `pooler`, es el que usa el sitio
+   todos los días y **no** sirve para respaldar. Ojo: ese enlace lleva la contraseña de la base. No
+   lo guardes dentro del repositorio ni lo pegues en ningún chat.
+2. Abrí una terminal en tu computadora (en Windows, buscá **PowerShell**; en Mac, **Terminal**).
+3. Escribí este comando, cambiando el texto entre comillas por el enlace directo y `AAAA-MM-DD` por
+   la fecha de hoy:
+
+   ```
+   pg_dump --clean --if-exists "postgres://…enlace directo…" > respaldo-lenceria-AAAA-MM-DD.sql
+   ```
+
+   Si querés que la fecha se ponga sola, en Mac o Linux reemplazá el nombre por
+   `respaldo-lenceria-$(date +%F).sql`; en Windows, por
+   `respaldo-lenceria-(Get-Date -Format yyyy-MM-dd).sql`.
+
+   En Windows, si el comando se queja del `>` o el archivo sale con las tildes raras, usá la misma
+   orden terminando en `-f respaldo-lenceria-AAAA-MM-DD.sql` en lugar de `> respaldo-lenceria-AAAA-MM-DD.sql`
+   (las dos formas guardan lo mismo; `-f` evita ese problema y sirve igual en Mac y Linux).
+4. Esperá a que termine. En la carpeta donde estabas queda el archivo
+   `respaldo-lenceria-AAAA-MM-DD.sql`: ese archivo **es** tu respaldo.
+
+- El comando `pg_dump` viene con PostgreSQL. Si tu computadora no lo tiene, pedile a
+  **[CONTACTO TÉCNICO]** que te lo instale.
+- El `--clean --if-exists` hace que el archivo se pueda cargar más adelante sobre una rama que ya
+  tiene datos (borra y vuelve a crear las tablas). Es justamente por eso que este archivo **nunca**
+  se carga sobre producción (mirá "Lo que NO hay que hacer" al final).
+- Este respaldo cubre los datos de la tienda: productos, precios, stock, pedidos y textos. Las fotos
+  no viven acá: están en Cloudinary, que guarda las suyas.
+- Si el comando te da un error, no lo fuerces: mandale a **[CONTACTO TÉCNICO]** el mensaje tal cual
+  aparece.
+
+### Cada cuánto, y adónde va
+
+- Hacé un respaldo **al menos una vez por semana**, y siempre **antes** de un cambio grande: cargar
+  muchos productos, cambiar precios en tanda, o aplicar una actualización de la base.
+- El archivo **no se queda en la misma computadora**. Una copia en la misma notebook **no es un
+  respaldo**: si la notebook se rompe, se pierde o te la roban, perdés la tienda y el respaldo
+  juntos.
+- La costumbre más corta: después de cada respaldo, copiá el archivo a tu **Google Drive** (o
+  OneDrive, o un pendrive, o mandátelo por correo a vos misma) y confirmá que subió antes de cerrar.
+  Con eso ya tenés la copia en dos lugares.
+- No borres los respaldos viejos por las dudas: muchas veces el que sirve es el **anterior** al
+  error, no el último. La fecha en el nombre alcanza para saber cuál es cuál.
+
+### Cómo volver atrás con un respaldo
+
+Un respaldo que nunca se probó es solo una esperanza. Esta parte es la que lo convierte en un
+respaldo de verdad, y por eso se hace **en una rama aparte de Neon**, nunca encima de la tienda que
+está funcionando. La idea es: cargás el respaldo en un lugar al costado, comprobás que quedó bien, y
+recién ahí pasás la tienda a ese lugar. Si algo falla, la tienda nunca dejó de andar.
+
+1. Entrá al panel de Neon (o pedile a **[CONTACTO TÉCNICO]** que lo haga) y creá una **rama nueva**.
+   Esa rama es una copia al costado; la rama de producción queda intacta.
+2. Copiá el **enlace directo** de esa rama nueva (el mismo tipo de enlace del punto 1, el que no
+   dice `pooler`).
+3. Cargá el respaldo en esa rama:
+
+   ```
+   psql "postgres://…enlace directo de la rama nueva…" -f respaldo-lenceria-AAAA-MM-DD.sql
+   ```
+
+4. **Comprobá** la rama antes de tocar la tienda. Contá lo que tiene adentro y buscá algo que sepas
+   que tiene que estar:
+
+   ```
+   psql "postgres://…enlace directo de la rama nueva…" -c "SELECT count(*) FROM products;"
+   psql "postgres://…enlace directo de la rama nueva…" -c "SELECT count(*) FROM orders;"
+   ```
+
+   (También podés usar el **editor SQL** de Neon y pegar esas dos consultas.) Los productos y los
+   pedidos no pueden dar 0, salvo que la tienda esté realmente vacía. Si los números no cierran,
+   **no sigas**: probá con otro respaldo o pedí ayuda.
+5. Recién ahora pasá la tienda a la rama nueva: en Vercel, en las **variables de entorno de
+   Producción**, cambiá `DATABASE_URL` por el **enlace con `pooler`** de la rama nueva (la app usa
+   el enlace con `pooler`; el directo es solo para administrar la base, como en los pasos
+   anteriores). Hacé un despliegue nuevo (**Redeploy**).
+6. Cuando el despliegue termine, entrá a la tienda y al panel y comprobá que se ve lo que esperabas.
+   No borres la rama vieja ni el respaldo por un tiempo: si algo no cierra, así podés volver para
+   atrás.
+
+### Lo que NO hay que hacer
+
+- **Nunca cargues un respaldo sobre la rama de producción.** El archivo borra y vuelve a crear las
+  tablas: si apuntás el `psql` a producción, borrás la tienda en el momento. El respaldo se carga
+  siempre en una rama aparte, nunca en la que está en uso.
+- **Nunca corras `npm run db:seed` contra producción.** Ese comando borra el catálogo y pone
+  productos de ejemplo: es solo para la computadora de desarrollo. El catálogo real se carga por el
+  panel.
+- **No dejes el respaldo únicamente en la notebook.** Si el archivo y la tienda viven en el mismo
+  lugar, no tenés respaldo.
+- **No pruebes "por si acaso" cargando un respaldo**: si no vas a restaurar, no cargues nada.

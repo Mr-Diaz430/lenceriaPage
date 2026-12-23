@@ -133,6 +133,16 @@ catalog is loaded through the owner panel.
   [Production database and migrations](#production-database-and-migrations)), or ship a new
   migration that reverses it.
 
+### Backups and restore
+
+The Neon free plan's built-in restore window is measured in hours, not days, so it cannot recover a
+catalogue mistake noticed days later. The durable answer is a logical backup the owner keeps plus a
+rehearsed restore: keep one with `pg_dump` from the direct (non-pooled) connection string, as
+migrations do, and restore it into a Neon branch before switching to it. The owner's step-by-step
+procedure — where the credential comes from, where to keep the file, and the restore drill — is in
+[`docs/owner-runbook.md`](docs/owner-runbook.md#9-guardar-y-recuperar-los-datos-de-tu-tienda).
+It is a hand-run procedure: the repository ships no backup script and no scheduled job.
+
 ## Production database and migrations
 
 Production runs on Neon. The Vercel deployment uses the pooled connection string in
