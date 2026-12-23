@@ -1,7 +1,9 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
+import type { Database } from "@/db";
 import {
   activeCount,
   createLoginThrottle,
+  databaseLoginAttemptStore,
   isWindowExpired,
   type LoginAttemptRow,
   type LoginAttemptStore,
@@ -134,5 +136,45 @@ describe("createLoginThrottle", () => {
     const throttle = createLoginThrottle({}, store);
 
     await expect(throttle.clear("client")).resolves.toBeUndefined();
+  });
+});
+
+/**
+ * A drizzle-shaped database whose expired-window cleanup always fails. Both
+ * spellings of the prune are stubbed so the assertion is about the store
+ * swallowing the failure, not about the statement the prune happens to use.
+ */
+function databaseWithFailingPrune(): Database {
+  const failure = new Error("la limpieza falló");
+  const inserted = { count: 7, windowStartedAt: new Date(12_345) };
+  return {
+    execute: async () => {
+      throw failure;
+    },
+    delete: () => ({ where: () => Promise.reject(failure) }),
+    insert: () => ({
+      values: () => ({
+        onConflictDoUpdate: () => ({ returning: async () => [inserted] }),
+      }),
+    }),
+  } as unknown as Database;
+}
+
+describe("databaseLoginAttemptStore", () => {
+  it("completes the attempt even when the expired-window cleanup fails", async () => {
+    const logged = vi.spyOn(console, "error").mockImplementation(() => {});
+    try {
+      const store = databaseLoginAttemptStore(databaseWithFailingPrune());
+
+      // T26: the prune is best effort, so its failure is logged and the attempt
+      // still records and returns the stored window.
+      await expect(store.record("client", 1_000, 1_000)).resolves.toEqual({
+        count: 7,
+        windowStartedAt: 12_345,
+      });
+      expect(logged).toHaveBeenCalled();
+    } finally {
+      logged.mockRestore();
+    }
   });
 });

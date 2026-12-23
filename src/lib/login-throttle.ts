@@ -1,4 +1,4 @@
-import { eq, lte, sql } from "drizzle-orm";
+import { eq, sql } from "drizzle-orm";
 import { getDb, type Database } from "@/db";
 import { loginAttempts } from "@/db/schema";
 
@@ -50,6 +50,15 @@ export type LoginAttemptStore = {
 const DEFAULT_LIMIT = 5;
 const DEFAULT_WINDOW_MS = 15 * 60 * 1000;
 
+/**
+ * S19/T23: the maximum number of expired windows a single prune may delete. The
+ * prune sits on the login write path, so it has to stay a small, predictable
+ * statement: without this bound one failed login would try to delete the whole
+ * expired backlog at once, which an attacker rotating client keys can grow
+ * without limit (R4-001).
+ */
+export const LOGIN_ATTEMPT_PRUNE_LIMIT = 500;
+
 /** Pure window arithmetic: a window started at `windowStartedAt` expires at `windowMs`. */
 export function isWindowExpired(windowStartedAt: number, now: number, windowMs: number): boolean {
   return now - windowStartedAt >= windowMs;
@@ -65,8 +74,14 @@ export function activeCount(row: LoginAttemptRow | null, now: number, windowMs: 
 }
 
 /**
- * The production store: one upserted row per key in `login_attempts`. The
- * database is resolved lazily so importing the module never opens a connection.
+ * The production store: one upserted row per key in `login_attempts`.
+ *
+ * T26(b) — the database is resolved lazily, on every call and never at import
+ * time, so importing this module (for example through a server action) opens no
+ * connection and an environment without `DATABASE_URL` fails on the first real
+ * attempt instead of while the module graph loads. The optional `db` argument
+ * is the same seam the integration tests use to point two instances at one
+ * database through independent connections.
  */
 export function databaseLoginAttemptStore(db?: Database): LoginAttemptStore {
   const resolve = () => db ?? getDb();
@@ -87,13 +102,11 @@ export function databaseLoginAttemptStore(db?: Database): LoginAttemptStore {
       const cutoff = new Date(now - windowMs).toISOString();
       const database = resolve();
 
-      // Prune every expired window first so the table stays bounded by the keys
-      // seen inside the current window instead of every key that ever failed (the
-      // key is attacker-controlled). This runs on the write path, so no cron or
-      // index is needed: the table is small and failed logins here are rare.
-      await database
-        .delete(loginAttempts)
-        .where(lte(loginAttempts.windowStartedAt, new Date(now - windowMs)));
+      // Prune a bounded slice of the expired windows first so the table stays
+      // bounded by the keys seen inside the current window instead of every key
+      // that ever failed (the key is attacker-controlled). This runs on the write
+      // path, so no cron is needed.
+      await pruneExpiredAttempts(database, cutoff);
 
       const [row] = await database
         .insert(loginAttempts)
@@ -112,6 +125,44 @@ export function databaseLoginAttemptStore(db?: Database): LoginAttemptStore {
       await resolve().delete(loginAttempts).where(eq(loginAttempts.key, key));
     },
   };
+}
+
+/**
+ * T23/T26 — deletes expired windows, at most `LOGIN_ATTEMPT_PRUNE_LIMIT` per
+ * call, oldest first. The `window_started_at` index keeps both this delete and
+ * the `read` lookup off a sequential scan as the table grows.
+ *
+ * It is best effort (T26a): it runs on the write path of a login attempt, so a
+ * cleanup failure must never fail the attempt. The failure is logged and the
+ * login continues; the rows left behind are harmless because a window that
+ * already expired reads as zero attempts (`activeCount`).
+ *
+ * Race with the upsert that follows (R1-THROTTLE-PRUNE-RACE): the delete and the
+ * upsert are two separate auto-committed statements, so another instance can
+ * prune between them and this prune can itself remove the current key's row.
+ * What a concurrent prune *can* do is limited to rows whose window already
+ * expired, `window_started_at <= now - windowMs`; it can never delete the row
+ * this attempt is about to write, whose `window_started_at` is `now`, so an
+ * in-flight window is never lost. What it *cannot* do is change the outcome for
+ * an expired window: `activeCount` already reads it as zero, and the upsert's
+ * `on conflict` branch restarts it at count 1, exactly what the
+ * delete-then-insert pair produces.
+ */
+async function pruneExpiredAttempts(database: Database, cutoff: string): Promise<void> {
+  try {
+    await database.execute(sql`
+      delete from ${loginAttempts}
+      where ${loginAttempts.key} in (
+        select ${loginAttempts.key}
+        from ${loginAttempts}
+        where ${loginAttempts.windowStartedAt} <= ${cutoff}::timestamptz
+        order by ${loginAttempts.windowStartedAt}
+        limit ${LOGIN_ATTEMPT_PRUNE_LIMIT}
+      )
+    `);
+  } catch (error) {
+    console.error("No se pudieron limpiar las ventanas de intentos de acceso vencidas", error);
+  }
 }
 
 /**

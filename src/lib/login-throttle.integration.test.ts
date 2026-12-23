@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { eq } from "drizzle-orm";
+import { eq, like, sql } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/postgres-js";
 import postgres from "postgres";
 import { afterAll, describe, expect, it } from "vitest";
@@ -9,6 +9,7 @@ import { loginAttempts } from "@/db/schema";
 import {
   createLoginThrottle,
   databaseLoginAttemptStore,
+  LOGIN_ATTEMPT_PRUNE_LIMIT,
   type LoginAttemptStore,
   type LoginThrottleOptions,
 } from "@/lib/login-throttle";
@@ -146,6 +147,54 @@ describe.skipIf(!databaseReady)("login throttle across instances", () => {
       await deleteKey(key);
       await first.close();
       await second.close();
+    }
+  });
+
+  it("indexes window_started_at so the window lookup and prune never scan the table", async () => {
+    // T23: the migration must leave a non-primary btree index on the window
+    // start column; without it both the read and the prune degrade to a
+    // sequential scan as attacker-created rows pile up.
+    const rows = await getDb().execute(
+      sql`select indexdef from pg_indexes where schemaname = 'public' and tablename = 'login_attempts'`,
+    );
+    const definitions = rows.map((row) => String(row.indexdef));
+
+    expect(
+      definitions.some(
+        (definition) =>
+          definition.includes("login_attempts_window_started_idx") &&
+          /\(\s*window_started_at\s*\)/.test(definition),
+      ),
+    ).toBe(true);
+  });
+
+  it("deletes at most a bounded number of expired rows per attempt", async () => {
+    // T23: the prune runs on the login write path, so one statement may only
+    // sweep a bounded slice of the expired backlog; 502 expired rows must leave
+    // exactly two behind after a single attempt.
+    const windowMs = 1_000;
+    const prefix = uniqueKey();
+    const keys = Array.from(
+      { length: LOGIN_ATTEMPT_PRUNE_LIMIT + 2 },
+      (_, index) => `${prefix}-${index}`,
+    );
+    const stale = new Date(Date.now() - windowMs - 60_000);
+    const first = await instance({ windowMs });
+    try {
+      await getDb()
+        .insert(loginAttempts)
+        .values(keys.map((key) => ({ key, count: 1, windowStartedAt: stale })));
+
+      await first.throttle.recordFailure(`${prefix}-fresh`, Date.now());
+
+      const remaining = await getDb()
+        .select({ key: loginAttempts.key })
+        .from(loginAttempts)
+        .where(like(loginAttempts.key, `${prefix}%`));
+      expect(remaining).toHaveLength(3);
+    } finally {
+      await getDb().delete(loginAttempts).where(like(loginAttempts.key, `${prefix}%`));
+      await first.close();
     }
   });
 
