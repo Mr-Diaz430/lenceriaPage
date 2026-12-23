@@ -71,22 +71,23 @@ the launch plan (`S2`): it records what is verified, what must be done, and who 
 - [x] T18 — Add a login throttle that survives serverless, backed by the database | Spec: S19 | Route: writer | Commit: d868702
 - [x] T19 — Verify CSRF protection on server actions and run a dependency audit | Spec: S20 | Route: writer | Commit: — (audit only, no code change; evidence in L10)
 - [ ] T20 — Fill the seller's legal identity in src/config/legal.ts before launch | Spec: S12 | Route: human | Commit: —
-- [ ] T21 — Pin the nested esbuild to a patched version through npm overrides and re-verify db:generate and db:migrate | Spec: S20 | Route: writer | Commit: —
+- [x] T21 — Pin the nested esbuild to a patched version through npm overrides and re-verify db:generate and db:migrate | Spec: S20 | Route: writer | Commit: cc70bab
 - [x] T22 — Require the owner subject in the session verification, not only a valid signature | Spec: S21 | Route: writer | Commit: 745d538
-- [ ] T23 — Index window_started_at and make the throttle prune bounded | Spec: S19, S22 | Route: writer | Commit: —
-- [ ] T24 — Make the canonical base URL fail loudly outside Vercel instead of falling back to localhost | Spec: S18, S22 | Route: writer | Commit: —
-- [ ] T25 — Cover the login action's fail-closed paths with tests and decide whether the outage message must be indistinguishable from a wrong password | Spec: S11, S19, S22 | Route: writer | Commit: —
-- [ ] T26 — Make the prune's best-effort nature and the store's lazy resolution explicit in code, and state the prune/upsert race | Spec: S19, S22 | Route: writer | Commit: —
-- [ ] T27 — Normalize the base URL in one place instead of two | Spec: S18, S22 | Route: writer | Commit: —
-- [ ] T28 — Make sitemap ordering deterministic for byte-stable responses | Spec: S18, S22 | Route: writer | Commit: —
-- [ ] T29 — Record the CI credential scope in the workflow and confirm the seed's closeDb ordering on refusal | Spec: S22 | Route: writer | Commit: —
-- [ ] T30 — Assert the security headers on a real response, not only on the pure function | Spec: S11, S22 | Route: writer | Commit: —
+- [x] T23 — Index window_started_at and make the throttle prune bounded | Spec: S19, S22 | Route: writer | Commit: c124c9b
+- [x] T24 — Make the canonical base URL fail loudly outside Vercel instead of falling back to localhost | Spec: S18, S22 | Route: writer | Commit: 659d29b
+- [x] T25 — Cover the login action's fail-closed paths with tests and decide whether the outage message must be indistinguishable from a wrong password | Spec: S11, S19, S22 | Route: writer | Commit: 9bc48e9 (decision in L12)
+- [x] T26 — Make the prune's best-effort nature and the store's lazy resolution explicit in code, and state the prune/upsert race | Spec: S19, S22 | Route: writer | Commit: c124c9b
+- [x] T27 — Normalize the base URL in one place instead of two | Spec: S18, S22 | Route: writer | Commit: 659d29b
+- [x] T28 — Make sitemap ordering deterministic for byte-stable responses | Spec: S18, S22 | Route: writer | Commit: 659d29b
+- [x] T29 — Record the CI credential scope in the workflow and confirm the seed's closeDb ordering on refusal | Spec: S22 | Route: writer | Commit: f95f642
+- [x] T30 — Assert the security headers on a real response, not only on the pure function | Spec: S11, S22 | Route: writer | Commit: 927a0b3
 
 ## Outstanding
 
 - Blocked on accounts or owner data: T5 Neon, T6 Vercel, T7 domain, T9 real catalog and photos, T13 backups and restore drill, T20 legal identity, T12 an observability vendor.
-- Ready to execute now: T21, T23, T24, T25, T26, T27, T28, T29, T30.
+- Ready to execute now: none. Every writer-route task that did not need an external account or owner data is closed: T21 and T23–T30 (see L12).
 - Waiting on the deployed environment: T14 rehearsal, T15 launch.
+- Waiting on an owner decision: whether to reconcile the two different `DATABASE_URL` resolutions (L13). No task is open for it yet.
 - Launch order: snapshot, then `DATABASE_URL=<direct> npm run db:migrate` for `0003`, then deploy `main`; skipping the migration breaks the admin login, which fails closed.
 
 ## Log
@@ -166,3 +167,38 @@ Fifteen advisory findings, all non-blocking and informational; in the provider's
 - R4-003, resilience, `src/lib/sitemap.ts:55-58`, WARNING → T24
 
 The two that could actually bite: R4-001 — the unindexed prune on every failed login lets an attacker rotating `x-forwarded-for` slow every login toward the serverless timeout; R4-003 — `siteBaseUrl` returns `http://localhost:3000` on any deployment that is not Vercel, so `robots.txt` and `sitemap.xml` would advertise localhost.
+
+### L12 — the Group A work units (T21, T23–T30)
+
+The owner asked to start with the project-side backlog, so the nine writer-route tasks ran as six bounded units over disjoint surfaces, each committed alone on `feat/stage-4-admin-tables`:
+
+| Unit | Tasks | Commit | Evidence |
+| --- | --- | --- | --- |
+| Throttle maintenance | T23, T26 | `c124c9b` | migration `drizzle/0004_steep_calypso.sql` adds `login_attempts_window_started_idx` (btree on `window_started_at`, confirmed in `pg_indexes`); the prune deletes at most `LOGIN_ATTEMPT_PRUNE_LIMIT = 500` expired windows per call and is wrapped so a cleanup failure can never fail the login; `db:generate` is a no-op and `db:migrate` idempotent afterwards. Differential proof of the bound: removing the `limit` made the 502-row test leave 1 row instead of 3 |
+| Canonical base URL and sitemap | T24, T27, T28 | `659d29b` | the localhost fallback now exists only while `NODE_ENV` is `development` and no `VERCEL` is set; a single `normalizeBaseUrl`; `robots.ts` gained `force-dynamic` so the build cannot bake the fallback in; categories and products sorted by slug. Differential proof: the ordering test failed on reversed input and `siteBaseUrl({ NODE_ENV: "production" })` returned localhost before the fix |
+| Auth fail-closed coverage | T25, plus the guard hole it reported | `9bc48e9` | `src/app/actions/auth.test.ts` (8 cases) and `src/app/admin/(panel)/layout.test.ts` (4 cases). Non-vacuity proven by bounded mutations that were reverted exactly: removing the throttle-outage `return` and the `verifyPassword` guard failed 4/8; reducing the guard to `if (!sessionSecret)` failed 3/4 and rendered panel JSX |
+| Security headers on a response | T30 | `927a0b3` | the header map is asserted on a `NextResponse` produced from `next.config.ts` through the version's documented `unstable_getResponseFromNextConfig`, over a path set spanning storefront and panel. A live HTTP assertion is unavailable: Vitest does not run the App Router runtime and no E2E harness is installed. `next.config.ts` needed no change |
+| CI scope and seed ordering | T29 | `f95f642` | `ci.yml` states the credentials only reach the throwaway service container; a new test runs the seed against a counting server and asserts exit 1, the exact refusal on stderr, empty stdout and zero connections. Differential proof: moving the guard after the transaction made the test fail and the counter record one connection |
+| Dependency pin | T21 | `cc70bab` | `@esbuild-kit/core-utils` moves from esbuild 0.18.20 to 0.25.12 (the version drizzle-kit already requires); `npm ls esbuild --all` shows `overridden` with no `invalid` marker; `npm install` now reports `found 0 vulnerabilities` where L10 recorded 4 moderates |
+
+Decisions taken while the work ran:
+
+- **T25's copy question, answered by the owner: the outage message stays distinct from the wrong-password message.** S1–S22 never fixed error copy, so this was a product decision, not a spec gap. Rationale recorded: the shop has a single account, there is no username enumeration surface, and neither message grants access, so the truthful actionable message is worth more than the opacity. R3-2, R3-3 and R4-002 close as accepted on that basis. No user-facing copy changed and the tests pin only that a non-empty error is returned.
+- **The prune bound of 500 is a judgment call.** The spec names no number. The unit is one window per failed login, so 500 per call bounds the statement while out-pacing the write path.
+- **The sitemap orders by slug.** The spec names no key; slug is unique per database constraint and locale-independent, so it cannot drift between runs.
+- **The `NODE_ENV` gate is stricter than "not Vercel".** `siteBaseUrl()` now throws for any environment other than `development` when `SITE_URL` is unset, including `test`. No route code is affected because both callers are dynamic, but a future test calling it with the default environment must set one or the other.
+
+Verification run by the parent on the committed tree: `npm run typecheck` exit 0, `npm run lint` exit 0, `npm test` 38 files / 336 tests passed, `npm run build` exit 0 with `/robots.txt` and `/sitemap.xml` reported as dynamic routes, and `npm run check:bundle` scanned 34 files and found no server-only name.
+
+Review-workload note: the branch is far past a reviewable slice — roughly 4,550 authored lines across 17 commits since `main`, of which this block is about 290. Delivery shape stays an owner decision (chained PRs per stage, or stages 1–4 first and this block after).
+
+### L13 — the database URL resolves to two different databases
+
+Found by the build gate, not by any test: `next build` on this machine read the Neon database named in the local untracked env file (`ep-restless-sky-b66pin1k-pooler…`, `neondb`) and failed prerendering `/_not-found` with `42P01 relation "settings" does not exist`, while `npm run db:migrate` had just applied `0004` to the local Docker database.
+
+The cause is that the two paths load different env files. Next.js loads the local untracked env file; `drizzle-kit` and `node src/db/seed.ts` load only `.env`, which does not exist, so `databaseUrl()` falls back to the Compose URL. With only the local env file present, the app and the migration tooling point at different databases, and a migration can look applied while the other database never received it.
+
+The build itself is sound: with `DATABASE_URL` pointing at a migrated database it exits 0. Two consequences are recorded rather than fixed, because reconciling them changes how migrations resolve and that is an owner decision:
+
+- The Neon project for T5 already exists (sa-east-1, pooled URL in the local env file), but it holds no schema: no migration has ever reached it.
+- Until the resolutions are reconciled, T14 and T15 cannot trust a local `db:migrate` as evidence that the target database is current.
