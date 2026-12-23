@@ -97,6 +97,22 @@ deployed branch. The app reads the variables listed under [Configuration](#confi
 one of them is set per environment in Vercel. `SITE_URL` is the one a deployment cannot run
 without: the sitemap and robots routes throw instead of guessing the canonical host.
 
+### No preview deployments
+
+There is no preview environment. `vercel.json` sets `git.deploymentEnabled` to
+`{"*": false, "main": true}`, so only a push to `main` produces a deployment and no other branch
+builds or reaches the production database. The owner chose this over preview deployments
+([`odd/tasks/production-launch.md`](odd/tasks/production-launch.md), L17): rehearsals happen locally
+against Docker with `DATABASE_URL="postgres://lenceria:lenceria@localhost:5432/lenceria" npm run build`
+and the smoke checklist, never on a hosted preview. The rule lives in `vercel.json` rather than only
+in a dashboard toggle, so the reason travels with the code. Because that file defines only
+`git.deploymentEnabled`, it does not pin or override the dashboard's framework preset, build command
+or output directory.
+
+To confirm the effect after a push to a branch other than `main`, open the Vercel project's
+Deployments list: no new deployment appears for that branch and the commit receives no Vercel
+deployment. A push or merge to `main` still produces a production deployment.
+
 ### Deploying
 
 Migrations and the seed are manual steps around a deploy, never build steps. The build does read
