@@ -16,7 +16,7 @@ products — is **provisional** placeholder data, not real client information. S
 
 ## Requirements
 
-- Node.js 22+ and npm
+- Node.js 22.x (the 22 LTS line, pinned in `package.json` `engines.node` and in `.nvmrc`, and the version Vercel builds with) and npm
 - Docker Desktop (only for the local database)
 
 ## Getting started
