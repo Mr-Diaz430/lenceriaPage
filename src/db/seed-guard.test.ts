@@ -116,6 +116,11 @@ describe("seedRefusalReason", () => {
     expect(seedRefusalReason({}, resolveTo(REMOTE_DATABASE_URL))).toContain("ep-production.invalid");
   });
 
+  it("refuses a remote effective host moved into the query string", () => {
+    const hidden = "postgres://lenceria:lenceria@localhost:5432/lenceria?host=ep-production.invalid";
+    expect(seedRefusalReason({}, resolveTo(hidden))).not.toBeNull();
+  });
+
   it("refuses before resolving the database URL in a deployment", () => {
     let resolved = false;
     const reason = seedRefusalReason({ VERCEL: "1" }, () => {

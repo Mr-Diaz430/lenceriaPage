@@ -11,6 +11,10 @@
  * Relative imports carry explicit `.ts` extensions so plain `node` can run this
  * file without a transpiler.
  */
+// First import: loads the `.env*` files this CLI entry point reads. `@/db` itself
+// never loads them, so the app and the test suites keep resolving what Next
+// resolved.
+import "./load-env.ts";
 import { closeDb, getDb } from "./index.ts";
 import { categories, categorySlugs, productImages, products, variants } from "./schema.ts";
 import { ProductionSeedRefusedError, assertSeedAllowed } from "./seed-guard.ts";

@@ -34,7 +34,12 @@ Open http://localhost:3000.
 ## Configuration
 
 Local development needs no database environment file: without `DATABASE_URL` the app connects
-to the Docker Postgres from `compose.yml` (`src/db/index.ts`).
+to the Docker Postgres from `compose.yml` (`src/db/index.ts`). Next.js loads the app's `.env*`
+files itself, and the non-Next entry points (`drizzle-kit`, `npm run db:seed` and
+`npm run db:migrate`) load the same files through `src/db/load-env.ts`, so one `DATABASE_URL`
+means one database for every entry point. The `@/db` module deliberately loads no env file of
+its own: a second loader on that path would change what Vitest and every other `@/db` consumer
+resolves, and could point them at another database.
 
 Production requires these variables in Vercel:
 
@@ -138,6 +143,19 @@ Apply migrations as an explicit pre-deploy step, from a machine that holds the d
 DATABASE_URL="postgres://…direct…" npm run db:migrate
 ```
 
+`npm run db:migrate` refuses to run when the resolved database is not a local one unless
+`DATABASE_URL` was supplied explicitly in the environment the command was invoked with. Because
+the tooling now loads the same files the app loads, a plain `npm run db:migrate` could otherwise
+migrate whatever `.env.local` names — including the remote Neon URL. A URL that came only from a
+file is accepted only for `localhost`, `127.0.0.1`, `::1` or the Compose `db` service; a remote
+target must be named on the command line as above. The guard reads the effective hosts the
+`postgres` driver will use, including a `?host=` query parameter (a comma-separated list is
+allowed, and an override that is empty or non-local is refused), not only the URL hostname. An
+authority that contains a `#` is refused outright: the driver's own parser does not stop the
+authority there, so the fragment could otherwise hide a comma-separated host list. On refusal it
+exits non-zero, prints the resolved host and the exact command form to use, opens no connection,
+and has no override flag.
+
 The rules:
 
 - Migrations never run during the Vercel build. Every build would run them, and concurrent
@@ -150,8 +168,10 @@ and it is never committed.
 placeholder products. Against production it would destroy the real catalog and photos with no
 undo, so the seed refuses to run when `NODE_ENV` is `production`, when `VERCEL` is set, or when
 the resolved database host is not a local one (`localhost`, `127.0.0.1`, `::1`, or the Compose
-`db` service). It exits non-zero with that explanation and has no override. The real catalog is
-loaded through the owner admin panel, never by seeding.
+`db` service). It reads the same effective hosts as the migration guard, so a `?host=` override
+that points away from a local host is refused just like a remote authority. It exits non-zero
+with that explanation and has no override. The real catalog is loaded through the owner admin
+panel, never by seeding.
 
 ## Security headers
 
@@ -204,7 +224,7 @@ surfaces before shipping.
 | `npm run format` | Prettier |
 | `npm run db:up` | Start the local Postgres |
 | `npm run db:generate` | Generate a migration from `src/db/schema.ts` |
-| `npm run db:migrate` | Apply pending migrations |
+| `npm run db:migrate` | Apply pending migrations; refuses a file-inherited remote database (see [Production database and migrations](#production-database-and-migrations)) |
 | `npm run db:seed` | Reset catalog tables and insert the provisional catalog (local development only; refuses production) |
 | `npm run admin:credentials` | Print a fresh session secret and password hash for `.env.local`, already escaped |
 

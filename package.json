@@ -14,7 +14,7 @@
     "test": "vitest run",
     "test:watch": "vitest",
     "db:generate": "drizzle-kit generate",
-    "db:migrate": "drizzle-kit migrate",
+    "db:migrate": "node src/db/migration-guard.ts && drizzle-kit migrate",
     "db:seed": "node src/db/seed.ts",
     "admin:credentials": "node scripts/admin-credentials.ts",
     "db:up": "docker compose up -d",
