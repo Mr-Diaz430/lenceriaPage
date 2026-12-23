@@ -84,6 +84,33 @@ the new `ADMIN_PASSWORD_HASH` line.
 | `ADMIN_PASSWORD_HASH` | scrypt hash of the owner password, escaped exactly as the generator prints it; verified server-side |
 | `ADMIN_SESSION_SECRET` | Server-only HMAC key that signs the session cookie |
 
+## Production database and migrations
+
+Production runs on Neon. The Vercel deployment uses the pooled connection string in
+`DATABASE_URL`; migrations use the direct (non-pooled) connection string, which Neon shows next
+to the pooled one.
+
+Apply migrations as an explicit pre-deploy step, from a machine that holds the direct URL:
+
+```bash
+DATABASE_URL="postgres://…direct…" npm run db:migrate
+```
+
+The rules:
+
+- Migrations never run during the Vercel build. Every build would run them, and concurrent
+deploys (a push while an earlier build is still finishing) would race on the same schema.
+- Take a Neon snapshot first, so a bad migration can be rolled back without data loss.
+- Keep the direct URL scoped to this command. It is not the pooled `DATABASE_URL` the app uses
+and it is never committed.
+
+`npm run db:seed` is a development-only command: it resets the catalog tables and inserts
+placeholder products. Against production it would destroy the real catalog and photos with no
+undo, so the seed refuses to run when `NODE_ENV` is `production`, when `VERCEL` is set, or when
+the resolved database host is not a local one (`localhost`, `127.0.0.1`, `::1`, or the Compose
+`db` service). It exits non-zero with that explanation and has no override. The real catalog is
+loaded through the owner admin panel, never by seeding.
+
 ## Scripts
 
 | Script | What it does |
@@ -98,7 +125,7 @@ the new `ADMIN_PASSWORD_HASH` line.
 | `npm run db:up` | Start the local Postgres |
 | `npm run db:generate` | Generate a migration from `src/db/schema.ts` |
 | `npm run db:migrate` | Apply pending migrations |
-| `npm run db:seed` | Reset catalog tables and insert the provisional catalog |
+| `npm run db:seed` | Reset catalog tables and insert the provisional catalog (local development only; refuses production) |
 | `npm run admin:credentials` | Print a fresh session secret and password hash for `.env.local`, already escaped |
 
 ## Structure

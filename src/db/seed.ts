@@ -13,6 +13,7 @@
  */
 import { closeDb, getDb } from "./index.ts";
 import { categories, categorySlugs, productImages, products, variants } from "./schema.ts";
+import { ProductionSeedRefusedError, assertSeedAllowed } from "./seed-guard.ts";
 
 type SeedProduct = {
   slug: string;
@@ -171,6 +172,10 @@ function variantsFor(product: SeedProduct) {
 }
 
 async function seed(): Promise<void> {
+  // Refuse before opening a connection or touching any row: this seed resets
+  // the catalog tables and the real catalog only exists in production.
+  assertSeedAllowed();
+
   const db = getDb();
 
   await db.transaction(async (tx) => {
@@ -224,7 +229,11 @@ async function seed(): Promise<void> {
 
 seed()
   .catch((error: unknown) => {
-    console.error("Falló el seed:", error);
+    if (error instanceof ProductionSeedRefusedError) {
+      console.error(error.message);
+    } else {
+      console.error("Falló el seed:", error);
+    }
     process.exitCode = 1;
   })
   .finally(closeDb);
