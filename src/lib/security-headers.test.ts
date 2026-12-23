@@ -1,4 +1,10 @@
 import { describe, expect, it } from "vitest";
+// Documented in this Next version (`next-config-js/index.md` > Unit Testing):
+// runs `next.config.ts` `headers()` through the same `loadCustomRoutes` →
+// routes-manifest pipeline the server uses and returns a `NextResponse` with
+// the matched headers, which is the closest this runner gets to a real
+// response (Vitest does not run the App Router runtime).
+import { unstable_getResponseFromNextConfig } from "next/experimental/testing/server";
 import nextConfig from "../../next.config";
 import { buildSecurityHeaders, type SecurityHeader } from "./security-headers";
 
@@ -56,6 +62,33 @@ describe("next.config headers wiring", () => {
     const rules = await nextConfig.headers?.();
 
     expect(rules).toEqual([{ source: "/:path*", headers: buildSecurityHeaders() }]);
+  });
+
+  it("sends the security headers on a response for the storefront and the admin panel", async () => {
+    const expected = buildSecurityHeaders();
+
+    for (const pathname of [
+      "/", // storefront home
+      "/producto/encaje", // product detail
+      "/categoria/lenceria", // category listing
+      "/carrito",
+      "/checkout",
+      "/admin", // admin panel
+      "/admin/login",
+      "/admin/productos",
+    ]) {
+      const response = await unstable_getResponseFromNextConfig({
+        url: `https://lenceria.example${pathname}`,
+        nextConfig,
+      });
+
+      for (const header of expected) {
+        expect(
+          response.headers.get(header.key),
+          `${pathname} must send ${header.key}`,
+        ).toBe(header.value);
+      }
+    }
   });
 
   it("keeps the Cloudinary remote pattern any future CSP must agree with", () => {
