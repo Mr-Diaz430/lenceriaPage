@@ -19,6 +19,12 @@ jobs:
 
     # `DATABASE_URL` reaches every step below through this job-level env, and the
     # host port maps the service container's 5432 to localhost.
+    #
+    # Credential scope: the `lenceria`/`lenceria` credentials and this URL belong
+    # only to the throwaway `postgres` service container, which starts empty for
+    # each run and is destroyed with the runner. This workflow references no
+    # repository or environment secrets and cannot reach the production Neon
+    # database.
     env:
       DATABASE_URL: postgres://lenceria:lenceria@localhost:5432/lenceria
 

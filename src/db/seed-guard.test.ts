@@ -1,4 +1,5 @@
-import { spawnSync } from "node:child_process";
+import { spawn, spawnSync } from "node:child_process";
+import { createServer } from "node:net";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 import { seedRefusalReason } from "./seed-guard";
@@ -11,6 +12,10 @@ const LOOPBACK_DATABASE_URL = "postgres://lenceria:lenceria@127.0.0.1:5432/lence
 const IPV6_LOOPBACK_DATABASE_URL = "postgres://lenceria:lenceria@[::1]:5432/lenceria";
 const DOCKER_DATABASE_URL = "postgres://lenceria:lenceria@db:5432/lenceria";
 const REMOTE_DATABASE_URL = "postgres://owner:secret@ep-production.invalid:5432/lenceria";
+
+/** The exact stderr the guard prints when it refuses a production run. */
+const PRODUCTION_REFUSAL_MESSAGE =
+  'Refusing to seed: NODE_ENV is "production". Seeding resets the catalog tables and inserts placeholder products, which would destroy the real catalog and photos with no undo. The real catalog is loaded through the owner admin panel, never by seeding.';
 
 type AllowedHostCase = [label: string, url: string];
 
@@ -70,6 +75,28 @@ function runSeed({ NODE_ENV, DATABASE_URL, VERCEL }: SeedCaseEnv) {
   });
 }
 
+type SeedRunResult = { status: number | null; stdout: string; stderr: string };
+
+function runSeedAsync({ NODE_ENV, DATABASE_URL, VERCEL }: SeedCaseEnv): Promise<SeedRunResult> {
+  return new Promise((resolve) => {
+    const env: NodeJS.ProcessEnv = { ...process.env, NODE_ENV, DATABASE_URL, VERCEL };
+    const child = spawn(process.execPath, [SEED_SCRIPT], {
+      cwd: REPO_ROOT,
+      env,
+      timeout: 30_000,
+      stdio: ["ignore", "pipe", "pipe"],
+    });
+
+    let stdout = "";
+    let stderr = "";
+    child.stdout?.setEncoding("utf8");
+    child.stderr?.setEncoding("utf8");
+    child.stdout?.on("data", (chunk: string) => (stdout += chunk));
+    child.stderr?.on("data", (chunk: string) => (stderr += chunk));
+    child.on("close", (status) => resolve({ status, stdout, stderr }));
+  });
+}
+
 describe("seedRefusalReason", () => {
   it.each(ALLOWED_HOST_CASES)("allows %s", (_label, url) => {
     expect(seedRefusalReason({}, resolveTo(url))).toBeNull();
@@ -111,5 +138,41 @@ describe("npm run db:seed production guard", () => {
     expect(result.stderr).toContain(reason);
     expect(result.stderr).toContain("no undo");
     expect(result.stderr).toContain("admin panel");
+  });
+
+  it("refuses before opening a database connection", async () => {
+    const connections: string[] = [];
+    const server = createServer((socket) => {
+      connections.push(socket.remoteAddress ?? "unknown");
+      socket.destroy();
+    });
+
+    await new Promise<void>((resolve, reject) => {
+      server.once("error", reject);
+      server.listen(0, "127.0.0.1", resolve);
+    });
+
+    try {
+      const address = server.address();
+      if (address === null || typeof address === "string") {
+        throw new Error("the counting server did not bind a TCP address");
+      }
+      const databaseUrl = `postgres://lenceria:lenceria@127.0.0.1:${address.port}/lenceria`;
+
+      // The guard refuses on NODE_ENV, so the seed must exit without ever
+      // dialling this URL. If it connected first, the counting server records it.
+      const result = await runSeedAsync({ NODE_ENV: "production", DATABASE_URL: databaseUrl });
+
+      // Let the event loop deliver a connection the kernel queued just before the
+      // child exited, so the assertion cannot miss one.
+      await new Promise<void>((resolve) => setTimeout(resolve, 50));
+
+      expect(result.status).toBe(1);
+      expect(result.stdout).toBe("");
+      expect(result.stderr).toBe(`${PRODUCTION_REFUSAL_MESSAGE}\n`);
+      expect(connections).toEqual([]);
+    } finally {
+      await new Promise<void>((resolve) => server.close(() => resolve()));
+    }
   });
 });
