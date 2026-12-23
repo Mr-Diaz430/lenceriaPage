@@ -2,7 +2,6 @@ import { describe, expect, it } from "vitest";
 import {
   SESSION_COOKIE_NAME,
   SESSION_MAX_AGE_SECONDS,
-  createLoginThrottle,
   createSessionToken,
   hashPassword,
   sessionCookieOptions,
@@ -104,31 +103,3 @@ describe("sessionCookieOptions", () => {
   });
 });
 
-describe("createLoginThrottle", () => {
-  it("blocks a client after the failed-attempt limit inside the window", () => {
-    const throttle = createLoginThrottle({ limit: 2, windowMs: 1_000 });
-
-    expect(throttle.isBlocked("client", 0)).toBe(false);
-    throttle.recordFailure("client", 0);
-    expect(throttle.isBlocked("client", 10)).toBe(false);
-    throttle.recordFailure("client", 20);
-    expect(throttle.isBlocked("client", 30)).toBe(true);
-  });
-
-  it("forgets attempts older than the window", () => {
-    const throttle = createLoginThrottle({ limit: 1, windowMs: 1_000 });
-
-    throttle.recordFailure("client", 0);
-    expect(throttle.isBlocked("client", 500)).toBe(true);
-    expect(throttle.isBlocked("client", 1_500)).toBe(false);
-  });
-
-  it("tracks each client separately and clears on success", () => {
-    const throttle = createLoginThrottle({ limit: 1, windowMs: 1_000 });
-
-    throttle.recordFailure("a", 0);
-    expect(throttle.isBlocked("b", 0)).toBe(false);
-    throttle.clear("a");
-    expect(throttle.isBlocked("a", 0)).toBe(false);
-  });
-});

@@ -5,13 +5,13 @@ import { redirect } from "next/navigation";
 import {
   ADMIN_SESSION_SUBJECT,
   SESSION_COOKIE_NAME,
-  createLoginThrottle,
   createSessionToken,
   readPasswordHash,
   readSessionSecret,
   sessionCookieOptions,
   verifyPassword,
 } from "@/lib/auth";
+import { createLoginThrottle } from "@/lib/login-throttle";
 
 /** Result the login form renders: one clear message, never per-field detail (S3). */
 export type LoginState = {
@@ -21,10 +21,13 @@ export type LoginState = {
 /** The same message for a wrong password and an unconfigured account. */
 const GENERIC_ERROR = "No pudimos entrar. Revisá la contraseña e intentá de nuevo.";
 const THROTTLE_ERROR = "Demasiados intentos seguidos. Probá de nuevo en unos minutos.";
+const THROTTLE_UNAVAILABLE_ERROR =
+  "No pudimos verificar el intento ahora. Probá de nuevo en unos minutos.";
 
 /**
- * Process-local throttle (S3): 5 failed attempts per 15 minutes per client. A
- * single-instance deployment is the target, so in-memory is enough.
+ * Database-backed throttle (S19): 5 failed attempts per 15 minutes per client,
+ * shared by every serverless instance. A database failure refuses the attempt
+ * (fail closed) instead of turning an outage into an open door.
  */
 const loginThrottle = createLoginThrottle();
 
@@ -43,8 +46,13 @@ export async function loginAction(_prev: LoginState, formData: FormData): Promis
   const key = await clientKey();
   const now = Date.now();
 
-  if (loginThrottle.isBlocked(key, now)) {
-    return { error: THROTTLE_ERROR };
+  try {
+    if (await loginThrottle.isBlocked(key, now)) {
+      return { error: THROTTLE_ERROR };
+    }
+  } catch (error) {
+    console.error("No se pudo consultar el límite de intentos de acceso", error);
+    return { error: THROTTLE_UNAVAILABLE_ERROR };
   }
 
   const password = String(formData.get("password") ?? "");
@@ -53,11 +61,16 @@ export async function loginAction(_prev: LoginState, formData: FormData): Promis
   const configured = passwordHash !== null && sessionSecret !== null;
 
   if (!configured || !verifyPassword(password, passwordHash)) {
-    loginThrottle.recordFailure(key, now);
+    try {
+      await loginThrottle.recordFailure(key, now);
+    } catch (error) {
+      console.error("No se pudo registrar el intento de acceso fallido", error);
+      return { error: THROTTLE_UNAVAILABLE_ERROR };
+    }
     return { error: GENERIC_ERROR };
   }
 
-  loginThrottle.clear(key);
+  await loginThrottle.clear(key);
 
   const cookieStore = await cookies();
   cookieStore.set(

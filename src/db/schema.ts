@@ -169,6 +169,18 @@ export const orderItems = pgTable(
   (table) => [index("order_items_order_idx").on(table.orderId)],
 );
 
+/**
+ * S19: the failed-login budget shared by every serverless instance. One row per
+ * client key stores a fixed window: `count` failures since `window_started_at`.
+ * The throttle upserts this row (`ON CONFLICT ... DO UPDATE`) so overlapping
+ * failures cannot lose a count, and the table stays at one row per key.
+ */
+export const loginAttempts = pgTable("login_attempts", {
+  key: varchar("key", { length: 64 }).primaryKey(),
+  count: integer("count").notNull().default(0),
+  windowStartedAt: timestamp("window_started_at", { withTimezone: true }).notNull().defaultNow(),
+});
+
 export const categoriesRelations = relations(categories, ({ many }) => ({
   products: many(products),
   slugs: many(categorySlugs),
@@ -224,3 +236,4 @@ export type Variant = typeof variants.$inferSelect;
 export type Order = typeof orders.$inferSelect;
 export type OrderItem = typeof orderItems.$inferSelect;
 export type OrderStatus = (typeof orderStatus.enumValues)[number];
+export type LoginAttempt = typeof loginAttempts.$inferSelect;
