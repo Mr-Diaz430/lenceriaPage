@@ -36,13 +36,14 @@ Open http://localhost:3000.
 Local development needs no database environment file: without `DATABASE_URL` the app connects
 to the Docker Postgres from `compose.yml` (`src/db/index.ts`).
 
-Production requires one database variable in Vercel:
+Production requires these variables in Vercel:
 
 | Variable | Value |
 | --- | --- |
 | `DATABASE_URL` | Pooled connection string from the Neon project (SSL required) |
+| `SITE_URL` | Canonical public base URL of the storefront; the sitemap and robots URLs are built from it |
 
-The app throws at runtime in production when it is missing.
+The app fails loudly at runtime in production when either is missing.
 
 Everything else lives in a single `.env.local` in the repository root. That file lives only on
 your machine: `.gitignore` excludes `.env*`, so it is never committed, and the repository ships
@@ -83,6 +84,47 @@ the new `ADMIN_PASSWORD_HASH` line.
 | --- | --- |
 | `ADMIN_PASSWORD_HASH` | scrypt hash of the owner password, escaped exactly as the generator prints it; verified server-side |
 | `ADMIN_SESSION_SECRET` | Server-only HMAC key that signs the session cookie |
+
+## Production
+
+Production is the `main` branch, built and served by Vercel over the Neon database; it is the only
+deployed branch. The app reads the variables listed under [Configuration](#configuration), so every
+one of them is set per environment in Vercel. `SITE_URL` is the one a deployment cannot run
+without: the sitemap and robots routes throw instead of guessing the canonical host.
+
+### Deploying
+
+Migrations and the seed are manual steps around a deploy, never build steps. The build does read
+the database: `next build` prerenders `/_not-found`, which queries Postgres, so the build fails
+with `ECONNREFUSED` when no database is reachable (the CI workflow provisions a `postgres:17`
+service container for exactly this). What must stay outside the build is the **migration** —
+writing the schema; a migration in the build would run on every deploy, and concurrent deploys
+would race on the same schema. The order is:
+
+1. Take a Neon snapshot.
+2. Apply the pending migrations with the direct URL, exactly as in [Production database and
+   migrations](#production-database-and-migrations).
+3. Merge the release commit into `main` and push it; Vercel builds and promotes it to the
+   canonical domain.
+4. After the build finishes, run the post-build secret check (see the `check:bundle` row in
+   [Scripts](#scripts)):
+
+   ```bash
+   npm run check:bundle
+   ```
+
+`npm run db:seed` is development-only and never runs here: it resets the catalog tables, so it
+refuses to run when the resolved database is not a local one (see the same section). The production
+catalog is loaded through the owner panel.
+
+### Recovering a bad deploy
+
+- **Roll the code back by redeploying the previous commit.** Vercel keeps earlier deployments, so
+  promote the last known-good one instead of reverting the branch by hand.
+- **A schema migration is not reversible by a redeploy.** Redeploying older code leaves the schema
+  already migrated. Restore the Neon snapshot taken before the migration (the snapshot rule is in
+  [Production database and migrations](#production-database-and-migrations)), or ship a new
+  migration that reverses it.
 
 ## Production database and migrations
 
