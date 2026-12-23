@@ -81,13 +81,15 @@ the launch plan (`S2`): it records what is verified, what must be done, and who 
 - [x] T28 — Make sitemap ordering deterministic for byte-stable responses | Spec: S18, S22 | Route: writer | Commit: 659d29b
 - [x] T29 — Record the CI credential scope in the workflow and confirm the seed's closeDb ordering on refusal | Spec: S22 | Route: writer | Commit: f95f642
 - [x] T30 — Assert the security headers on a real response, not only on the pure function | Spec: S11, S22 | Route: writer | Commit: 927a0b3
+- [x] T31 — Resolve one database from one place and refuse a migration whose target was never named | Spec: S9 | Route: writer | Commit: cc8c77b
 
 ## Outstanding
 
 - Blocked on accounts or owner data: T5 Neon, T6 Vercel, T7 domain, T9 real catalog and photos, T13 backups and restore drill, T20 legal identity, T12 an observability vendor.
 - Ready to execute now: none. Every writer-route task that did not need an external account or owner data is closed: T21 and T23–T30 (see L12).
 - Waiting on the deployed environment: T14 rehearsal, T15 launch.
-- Waiting on an owner decision: whether to reconcile the two different `DATABASE_URL` resolutions (L13). No task is open for it yet.
+- Resolved by T31: the two `DATABASE_URL` resolutions from L13 are reconciled and guarded (L14). Nothing is open for it.
+- Not open as tasks, recorded as follow-ups from the T31 verification: a parity test pinning `effectiveDatabaseHosts` against the driver's own host list, and the two findings R3-003 and R4-002 from the native review.
 - Launch order: snapshot, then `DATABASE_URL=<direct> npm run db:migrate` for `0003`, then deploy `main`; skipping the migration breaks the admin login, which fails closed.
 
 ## Log
@@ -202,3 +204,17 @@ The build itself is sound: with `DATABASE_URL` pointing at a migrated database i
 
 - The Neon project for T5 already exists (sa-east-1, pooled URL in the local env file), but it holds no schema: no migration has ever reached it.
 - Until the resolutions are reconciled, T14 and T15 cannot trust a local `db:migrate` as evidence that the target database is current.
+
+### L14 — T31: one database, one guard, and the verification that earned it
+
+The owner chose to secure the migration script before anything touched Neon. T31 (commit `cc8c77b`, S9) does three things: a new `src/db/load-env.ts` captures `DATABASE_URL` as the command was invoked and then loads the same files Next loads, imported only by `drizzle.config.ts`, `src/db/seed.ts` and the migration guard, so nothing reachable from `@/db` loads env files; `npm run db:migrate` refuses a non-local target unless `DATABASE_URL` was named explicitly, with no override flag; and `effectiveDatabaseHosts` in `seed-guard.ts` is the single definition of the driver's real target, used by both the migration guard and the seed guard. `src/db/index.ts` is unchanged from HEAD.
+
+The verdict took three verification rounds, and each of the first two found a real defect in the work before it:
+
+1. The first verifier found that the guard read only `new URL(url).hostname` while the porsager driver that drizzle-kit actually uses honours a `?host=` query override, and that the env loader had been placed inside `@/db`, which made `npm test` resolve the remote database. Both were real; the second was worse than the defect being fixed.
+2. The second verifier confirmed both fixes and found a fragment bypass (`new URL().hostname` stops at `#`, the driver's parser does not) and that the seed guard still could not see `?host=`, with reachability widened by this very change because the seed now loads the env file.
+3. The third verifier compared the rewritten helper against the real driver as ground truth — 1878 URLs, 324 divergences, and **zero divergences where the driver's host is a valid hostname** — so no exploitable bypass remains. The guard is looser than the driver only on inputs that cannot resolve (spaces, tabs, stray brackets, double-encoded host values). That gap is a documentation inaccuracy, not a hole: the helper is "as strict as or stricter than" the driver, not an exact mirror.
+
+**Incident, recorded because it happened.** The first verifier's probe runner did not change directory, so its untargeted batch ran in the live workspace and its integration suites connected to the Neon host named by the local untracked env file. No `db:migrate` and no `db:seed` ran against it, and no explicit remote URL was used. Whether any row was touched is unverified and was not investigated further because investigating means connecting. The impact is bounded by evidence already in this log: the build in L13 failed with `relation "settings" does not exist`, so that database has no schema and an integration write could not have succeeded. Both later verifiers were instructed to isolate into a temp copy before anything could open a socket, and both confirmed the runner's no-cd behaviour themselves.
+
+Follow-ups deliberately not done here, none blocking: a parity test pinning `effectiveDatabaseHosts` against the driver's own host list (the third verifier supplied one), and the two native-review findings R3-003 and R4-002. The typecheck failure seen inside the verifier's scratch copies (`LayoutProps` in `src/app/layout.tsx`) is an artefact of copying without the generated Next types; the workspace typecheck exits 0.
