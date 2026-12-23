@@ -1,0 +1,127 @@
+# Production launch — v1 go-live (WhatsApp only)
+
+Take the storefront built across stages 1-4 (currently on `feat/stage-4-admin-tables`) to a real
+production launch on Vercel + Neon: real brand content, hardened auth and secrets, legal pages,
+a safe migration and seed procedure, observability, backups and an owner handoff. This document is
+the launch plan (`S2`): it records what is verified, what must be done, and who owns each task.
+
+## Verified baseline
+
+- Stack: Next.js 16.5.3 App Router + React 19.3.1 + Tailwind 4.3.5 + Turbopack; Drizzle ORM 0.45.4 over the `postgres` 4.3.0 driver (`package.json`, `next.config.ts` with `cacheComponents: false`).
+- Database: PostgreSQL schema in `src/db/schema.ts`, migrations `drizzle/0000`-`0003`, config `drizzle.config.ts` resolving the URL through `src/db/index.ts`.
+- Connection resolution: `src/db/index.ts` falls back to `postgres://lenceria:lenceria@localhost:5432/lenceria` (matching `compose.yml`) and throws when `VERCEL` is set without `DATABASE_URL`.
+- Seed: `src/db/seed.ts` runs via `npm run db:seed`, resets the catalog tables, and inserts placeholder products with placeholder images in `public/seed/*.svg`.
+- Provisional brand: name "LenceriaWeb" and WhatsApp "+543814728682" are single-sourced in `src/config/site.ts`; README states "Every brand value in this repository ... is **provisional**".
+- Scripts in `package.json`: `dev`, `build`, `check:bundle`, `start`, `lint`, `format`, `typecheck`, `test`, `test:watch`, `db:generate`, `db:migrate`, `db:seed`, `db:up`, `db:down`, `admin:credentials`.
+- Tests: Vitest (`vitest.config.ts`) includes `src/**/*.test.ts`; `*.integration.test.ts` suites (for example `src/lib/orders.integration.test.ts`) connect to a real Postgres through `databaseUrl()`.
+- Git: branches `main` plus `feat/stage-1-storefront` … `feat/stage-4-admin-tables`; `main` is at `68743c5`, fast-forwarded from `efe7a2b` by T2 (L3); the work units of this session live on `feat/stage-4-admin-tables` and are not yet on `main`; no tag exists because the release tag was deferred to T15; this document is the only untracked file.
+- CI: `.github/workflows/ci.yml` (T4, `f4a9dc9`) runs one job on push and pull request to `main` with a `postgres:17` service container: install (`npm ci`), typecheck, lint, migrate (`npm run db:migrate`), test and build. It has not run on GitHub yet because nothing has been pushed.
+- Env names documented in README: `DATABASE_URL`, `CLOUDINARY_CLOUD_NAME`, `CLOUDINARY_API_KEY`, `CLOUDINARY_API_SECRET`, `ADMIN_PASSWORD_HASH`, `ADMIN_SESSION_SECRET`, `SITE_URL` (the canonical public base URL that sitemap and robots entries are built from, with no domain hardcoded); `.gitignore` excludes `.env*`.
+- Auth: single account with a scrypt hash and an HMAC-signed http-only cookie (`src/lib/auth.ts`: `httpOnly`, path `/`, `sameSite: "lax"`, `secure` parameterized, 30-day `maxAge`); the failed-login throttle allows 5 attempts per 15 minutes per client key and is stored in the `login_attempts` table (`src/db/schema.ts`, migration `drizzle/0003_boring_thing.sql`), so it holds across serverless instances.
+- Routes: storefront `buscar`, `carrito`, `categoria/[slug]`, `checkout`, `envios-y-cambios`, `pedido/[code]`, `producto/[slug]`, `quienes-somos`, `terminos`, `privacidad`, `arrepentimiento`, plus admin login and panel; the footer links `quienes-somos`, `envios-y-cambios`, `terminos`, `privacidad` and `arrepentimiento` (`src/components/store/Footer.tsx`).
+- `verify:` No Vercel project, domain or Neon project configuration exists in the repository; deployment settings must be confirmed in the Vercel and Neon dashboards.
+- `verify:` `public/seed/*.svg` placeholders and the provisional `src/config/site.ts` values are still live; the real owner data is not in the repository.
+- Storefront metadata routes: `src/app/sitemap.ts` and `src/app/robots.ts` exist and are generated from the catalog (`src/lib/sitemap.ts`); the canonical base URL comes from the `SITE_URL` environment variable (no domain is hardcoded) and `siteBaseUrl` in `src/lib/sitemap.ts` throws in a deployment when `SITE_URL` is missing.
+
+## Specs
+
+- **S1** — v1 sells through WhatsApp only. Verbatim: "Solo WhatsApp, sin pasarela". No payment gateway and no payment webhooks ship in this release; checkout keeps writing the order and opening the WhatsApp deep link (`src/app/actions/checkout.ts`, `src/lib/whatsapp.ts`).
+- **S2** — The launch plan lives in this document. Verbatim: "Escribir el plan como documento en odd/". Scope, non-goals, tasks and evidence stay in `odd/tasks/production-launch.md`; the file is append-only and updated as tasks complete.
+- **S3** — Branch consolidation. `feat/stage-1-storefront` through `feat/stage-4-admin-tables` are merged into `main` in order by fast-forward, `main` is the only deployed branch, and the release is tagged at launch.
+- **S4** — Quality gates on `main`: `npm run typecheck`, `npm run lint`, `npm test` and `npm run build` each exit 0, and the observed command output is recorded in this document.
+- **S5** — CI. A GitHub Actions workflow runs install, typecheck, lint, unit tests, the production build, and the `*.integration.test.ts` suites against a Postgres service container, on every push and pull request.
+- **S6** — Neon provisioning. A production project plus a preview branch strategy exist; the pooled connection string fills `DATABASE_URL` per environment, and the direct (non-pooled) URL is kept for migrations.
+- **S7** — Vercel provisioning. A project linked to `main` sets every documented variable per environment: `DATABASE_URL`, `CLOUDINARY_CLOUD_NAME`, `CLOUDINARY_API_KEY`, `CLOUDINARY_API_SECRET`, `ADMIN_PASSWORD_HASH`, `ADMIN_SESSION_SECRET`, and `SITE_URL` (the canonical public base URL; the sitemap and robots URLs are built from it, and the app throws instead of guessing when it is missing in a deployment).
+- **S8** — Domain and TLS. The real domain points at the deployment through DNS, HTTP redirects to the canonical host, and TLS is verified valid on the canonical host.
+- **S9** — Migration procedure and seed safety. Production migrations run through `npm run db:migrate` with the direct Neon URL as an explicit pre-deploy step, never during the Vercel build; a snapshot is taken first; `npm run db:seed` refuses to run against production because it resets catalog tables.
+- **S10** — Real content. Replace every provisional brand value with the owner's real name, WhatsApp number, categories, products and Cloudinary photos (`src/config/site.ts`, and the catalog through the admin panel or `src/db/seed.ts`), and remove the placeholder `public/seed/*.svg` images.
+- **S11** — Auth and secret hardening. Session cookie flags stay correct in production, login rate limiting covers the deployed account, server actions carry CSRF protection, security headers are set, installed dependencies are audited, and a bundle check proves `CLOUDINARY_API_SECRET` and the other secrets never reach the client bundle.
+- **S12** — Legal pages. The storefront's legal pages are added and linked from the footer. Verbatim: "Los redacto yo y los revisás" — the parent drafts the legal texts and the owner reviews them before launch; the exact pages and wording are not fixed in this document.
+- **S13** — Observability. Error tracking, uptime monitoring and database alerts are configured and reach the owner.
+- **S14** — Backups and restore drill. Neon backups or point-in-time recovery are configured and one documented restore drill is executed with its observed result recorded.
+- **S15** — Rehearsal and smoke checklist. The full flow is rehearsed on a preview deployment and the production smoke checklist (home, category, product, cart, checkout, order page, admin login, WhatsApp link) passes.
+- **S16** — Launch. `main` is deployed to production, the admin credentials are rotated, the sitemap is submitted, and `v1.0.0` is tagged.
+- **S17** — Owner handoff. An owner runbook plus a README production section document how to run the store, upload products, reset the password and recover from an incident.
+- **S18** — Search-engine discovery. The application generates a sitemap and a robots output covering the indexed storefront routes and excluding archived categories, instead of a hand-maintained or assumed file.
+- **S19** — Login throttling must hold across serverless instances and must not depend on per-process memory: a module-scope in-memory `Map` gives each instance its own counter and a redeploy resets it, so the deployed account must not rely on it. The module-scope in-memory limiter in `src/app/actions/auth.ts` was the defect T18 removed.
+- **S20** — Server actions carry verified CSRF protection, and the installed dependency tree has a recorded audit result.
+- **S21** — `verifySession` in `src/lib/auth.ts` proves that a session was validly signed; it must also prove the signed subject is the owner, so a future second subject cannot inherit the panel by accident.
+
+## Tasks
+
+- [x] T1 — Freeze the v1 scope and record non-goals | Spec: S1, S2 | Route: human | Commit: — (human decision)
+- [x] T2 — Consolidate the stage branches into main, with the release tag deferred to T15 | Spec: S3 | Route: writer | Commit: 68743c5 (fast-forward of main, no new commit)
+- [x] T3 — Get typecheck, lint, unit tests and the production build green on main, recording the observed command output | Spec: S4 | Route: writer | Commit: recorded in L4
+- [x] T4 — Add GitHub Actions CI covering install, typecheck, lint, unit tests, production build, and the integration suites against a Postgres service container | Spec: S5 | Route: writer | Commit: f4a9dc9
+- [ ] T5 — Provision the Neon production project plus a preview branch strategy, and record the pooled and direct connection strings | Spec: S6 | Route: human | Commit: —
+- [ ] T6 — Create the Vercel project linked to main and set every environment variable per environment | Spec: S7 | Route: human | Commit: —
+- [ ] T7 — Point the real domain at the deployment with DNS, canonical redirects and TLS verification | Spec: S8 | Route: human | Commit: —
+- [x] T8 — Define the production migration procedure (direct URL, explicit pre-deploy step, never during build, snapshot first) and make db:seed refuse to run against production | Spec: S9 | Route: writer | Commit: 63c809a
+- [ ] T9 — Replace the provisional brand data with the owner's real name, WhatsApp number, categories, products and Cloudinary photos, and remove the placeholder seed images | Spec: S10 | Route: human | Commit: —
+- [x] T10 — Add response security headers and prove server-only secrets stay off the client bundle | Spec: S11 | Route: writer | Commit: 63ee4f5
+- [x] T11 — Add the legal pages, linked from the footer | Spec: S12 | Route: writer | Commit: 50ff095
+- [ ] T12 — Add error tracking, uptime monitoring and database alerts | Spec: S13 | Route: writer | Commit: —
+- [ ] T13 — Configure backups or point-in-time recovery and run one documented restore drill | Spec: S14 | Route: human | Commit: —
+- [ ] T14 — Rehearse on a preview deployment and run the production smoke checklist | Spec: S15 | Route: verify | Commit: —
+- [ ] T15 — Launch: deploy main, rotate the admin credentials, submit the sitemap generated by T17, tag v1.0.0 | Spec: S16 | Route: human | Commit: —
+- [x] T16 — Write the owner runbook and the README production section | Spec: S17 | Route: writer | Commit: 70d6ff2
+- [x] T17 — Add sitemap and robots route generation for the storefront, excluding archived category pages | Spec: S18 | Route: writer | Commit: 9993c57, plus e4acdad for the legal routes
+- [x] T18 — Add a login throttle that survives serverless, backed by the database | Spec: S19 | Route: writer | Commit: d868702
+- [x] T19 — Verify CSRF protection on server actions and run a dependency audit | Spec: S20 | Route: writer | Commit: — (audit only, no code change; evidence in L10)
+- [ ] T20 — Fill the seller's legal identity in src/config/legal.ts before launch | Spec: S12 | Route: human | Commit: —
+- [ ] T21 — Pin the nested esbuild to a patched version through npm overrides and re-verify db:generate and db:migrate | Spec: S20 | Route: writer | Commit: —
+- [ ] T22 — Require the owner subject in the session verification, not only a valid signature | Spec: S21 | Route: writer | Commit: —
+
+## Log
+
+### L1 — user's original request (verbatim)
+
+estructuremos los pasos necesarios para llevar a producción el sistema
+
+### L2 — decisions (verbatim)
+
+- "Solo WhatsApp, sin pasarela"
+- "Los redacto yo y los revisás"
+- "Escribir el plan como documento en odd/"
+
+### L3 — human decision (verbatim)
+
+Sólo fast-forward, tag después
+
+`main` advanced `efe7a2b` → `68743c5` by fast-forward with no conflicts. No tag was created; the release-candidate tag moved to T15.
+
+### L4 — gate evidence
+
+On commit `63ee4f5`:
+
+- `npm run typecheck` — exit 0.
+- `npm run lint` — exit 0.
+- `npm test` — exit 0: "Test Files 33 passed (33)", "Tests 296 passed (296)", against the local Docker Postgres.
+- `npm run build` — exit 0.
+- `npm run check:bundle` — exit 0: "scanned 34 files under .next/static; no server-only variable name found".
+
+The earlier baseline run on `68743c5` passed 268 tests over 30 files, before the two new units added tests.
+
+### L5 — T10 evidence and split
+
+Security headers shipped: `Strict-Transport-Security`, `X-Content-Type-Options`, `Referrer-Policy`, `X-Frame-Options` and `Permissions-Policy`. No `Content-Security-Policy` ships: Next's inline bootstrap/hydration scripts and styles need `'unsafe-inline'` or a per-request nonce from a Proxy file, and `img-src`/`connect-src` would need `res.cloudinary.com` and `api.cloudinary.com`. The negative test of `check:bundle` proved it fails on a chunk containing a server-only variable name. Audit findings: cookie flags are correct in production (`secure` on when `NODE_ENV` is production, `httpOnly`, `sameSite: lax`, 30-day `maxAge`, HMAC-SHA256); the login throttle is a module-scope in-memory `Map` (5 failed attempts / 15 min) and therefore per-instance; CSRF and the dependency audit remain unverified. Consequence: T10 was split into T18 and T19.
+
+### L6 — SITE_URL
+
+T17 needed a canonical base URL and `src/config/site.ts` has none, so the URL is resolved from the environment with a local fallback and a hard failure in a deployment. Vercel must set it in every environment (T6) or the deployment fails by design.
+
+### L7 — T18 evidence
+
+The throttle moved into `login_attempts` (one row per client key, fixed window, written by a single `INSERT ... ON CONFLICT DO UPDATE ... RETURNING count`, serialized by the row lock); expired rows are pruned on the write path so an attacker rotating `x-forwarded-for` cannot grow the table without bound; it fails closed when the store errors. Proof: two independent connections sharing one database — the second refuses after 5 failures it never saw in memory — and 12 parallel failures leave the count at 12. Migration `drizzle/0003_boring_thing.sql`, generated by `drizzle-kit`. Also recorded: the driver defect found during the work — `postgres-js` rejects a `Date` parameter in a raw template (`ERR_INVALID_ARG_TYPE`), fixed by sending ISO strings with `::timestamptz` casts, a class of bug only a real database test catches.
+
+### L8 — T11 evidence
+
+`/terminos`, `/privacidad` and `/arrepentimiento` exist and are linked from the footer; the seller identity lives only in `src/config/legal.ts` and every unresolved value renders as a loud `[COMPLETAR: …]` marker, never an invented identity and never an empty hole. The withdrawal channel is WhatsApp, the only channel the shop actually has. No claim of full regulatory compliance is made anywhere. Publication is blocked by six markers: razón social, CUIT, domicilio legal, email de contacto, jurisdicción and plazo de conservación (T20).
+
+### L9 — T16 evidence
+
+`docs/owner-runbook.md` in Spanish for the shop owner, plus a Production section in the README. Two factual errors were found and corrected before commit: the password-reset flow originally pointed at `.env.local` when production reads it from Vercel's environment variables followed by a redeploy, and the README originally claimed the build must not touch the database when in fact `next build` reads it while prerendering `/_not-found` (what must stay outside the build is the migration).
+
+### L10 — T19 evidence
+
+No CSRF defect found; Next.js 16.5.3 compares the request `Origin` to `Host` for server actions and fails closed on mismatch, `serverActions.allowedOrigins` is absent (the secure empty default), and all 17 admin mutations call `requireAdmin()` as their first statement before any write. Nothing trusts a client-shaped authorization or price. Dependency audit: `{"info":0,"low":0,"moderate":4,"high":0,"critical":0,"total":4}` over 567 dependencies; the four moderates are one advisory, `GHSA-67mh-4wv8-2f99` on `esbuild <=0.24.2` pulled transitively by `drizzle-kit`, a devDependency that neither the build nor the runtime reaches. npm's only offered fix is a breaking downgrade of `drizzle-kit`; the acceptable alternative is an overrides pin (T21). Residuals recorded, not defects: the session check proves a valid signature but not the owner subject (T22), and the throttle keys on the first `x-forwarded-for` hop.
