@@ -112,18 +112,85 @@ describe("buildSitemapEntries", () => {
       expect(result.some((url) => new URL(url).pathname.startsWith(forbidden))).toBe(false);
     }
   });
+
+  // T27: the base URL is normalized once, in `siteBaseUrl`. A configured value
+  // with trailing slashes must still produce clean absolute URLs.
+  it("builds clean absolute URLs from a normalized configured base (T27, S18)", () => {
+    const baseUrl = siteBaseUrl({ SITE_URL: "https://tienda.example///" });
+    const entries = buildSitemapEntries({
+      baseUrl,
+      products: [PRODUCT],
+      categories: [ACTIVE_CATEGORY],
+    });
+    const result = urls(entries);
+
+    expect(result).toContain(
+      "https://tienda.example/producto/conjunto-encaje-rosa",
+    );
+    expect(result).toContain("https://tienda.example/categoria/corpinos");
+    for (const url of result) {
+      expect(url.replace(/^https:\/\//, "")).not.toContain("//");
+    }
+  });
+
+  // T28: the storefront catalog query has no ORDER BY, so entries must be sorted
+  // here. The same rows in any input order produce byte-identical output.
+  it("orders entries deterministically for byte-stable responses (T28, S18)", () => {
+    const categories = [
+      { slug: "zeta", archivedAt: null },
+      { slug: "alfa", archivedAt: null },
+    ];
+    const products = [
+      { slug: "producto-z", updatedAt: new Date("2026-01-03T00:00:00.000Z") },
+      { slug: "producto-a", updatedAt: new Date("2026-01-01T00:00:00.000Z") },
+    ];
+
+    const first = buildSitemapEntries({
+      baseUrl: BASE_URL,
+      products,
+      categories,
+    });
+    const second = buildSitemapEntries({
+      baseUrl: BASE_URL,
+      products: [...products].reverse(),
+      categories: [...categories].reverse(),
+    });
+
+    expect(JSON.stringify(first)).toBe(JSON.stringify(second));
+    expect(urls(first)).toEqual([
+      ...STATIC_URLS,
+      "https://tienda.example/categoria/alfa",
+      "https://tienda.example/categoria/zeta",
+      "https://tienda.example/producto/producto-a",
+      "https://tienda.example/producto/producto-z",
+    ]);
+  });
 });
 
 describe("siteBaseUrl", () => {
-  it("uses the configured SITE_URL and strips a trailing slash (S18)", () => {
+  it("uses the configured SITE_URL and normalizes trailing slashes (S18)", () => {
     expect(siteBaseUrl({ SITE_URL: "https://tienda.example/" })).toBe("https://tienda.example");
+    expect(siteBaseUrl({ SITE_URL: "https://tienda.example///" })).toBe(
+      "https://tienda.example",
+    );
   });
 
-  it("falls back to the local development URL when nothing is configured (S18)", () => {
-    expect(siteBaseUrl({})).toBe("http://localhost:3000");
+  it("falls back to the local development URL only while developing locally (T24, S18)", () => {
+    expect(siteBaseUrl({ NODE_ENV: "development" })).toBe(
+      "http://localhost:3000",
+    );
   });
 
-  it("refuses to build a deployment URL without SITE_URL (S18)", () => {
+  // T24: the fallback is gone outside local development. A self-hosted
+  // production runtime (NODE_ENV=production, no VERCEL) and a Vercel deploy both
+  // fail loudly instead of emitting http://localhost:3000 into a sitemap or
+  // robots file.
+  it("refuses to build a base URL without SITE_URL outside local development (T24, S18)", () => {
+    expect(() => siteBaseUrl({ NODE_ENV: "production" })).toThrow(/SITE_URL/);
     expect(() => siteBaseUrl({ VERCEL: "1" })).toThrow(/SITE_URL/);
+    expect(() => siteBaseUrl({ NODE_ENV: "production", VERCEL: "1" })).toThrow(
+      /SITE_URL/,
+    );
+    expect(() => siteBaseUrl({})).toThrow(/SITE_URL/);
   });
 });
