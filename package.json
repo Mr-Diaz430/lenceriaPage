@@ -6,6 +6,7 @@
   "scripts": {
     "dev": "next dev",
     "build": "next build",
+    "check:bundle": "node scripts/check-client-bundle.ts",
     "start": "next start",
     "lint": "eslint",
     "format": "prettier --write .",

@@ -111,12 +111,50 @@ the resolved database host is not a local one (`localhost`, `127.0.0.1`, `::1`, 
 `db` service). It exits non-zero with that explanation and has no override. The real catalog is
 loaded through the owner admin panel, never by seeding.
 
+## Security headers
+
+Every response carries the headers built by `src/lib/security-headers.ts` and wired through the
+`headers()` entry in `next.config.ts`:
+
+| Header | Value |
+| --- | --- |
+| `Strict-Transport-Security` | `max-age=63072000; includeSubDomains` |
+| `X-Content-Type-Options` | `nosniff` |
+| `Referrer-Policy` | `strict-origin-when-cross-origin` |
+| `X-Frame-Options` | `DENY` |
+| `Permissions-Policy` | `camera=(), geolocation=(), microphone=(), payment=()` |
+
+`Strict-Transport-Security` omits `preload` on purpose: preload is a durable owner opt-in, not a
+repository decision.
+
+**Content-Security-Policy is intentionally not shipped yet.** A strict policy cannot be proven safe
+for this app from a static `headers()` entry:
+
+- Next.js serializes its App Router bootstrap and hydration as **inline scripts**, and Tailwind /
+  Next inject **inline styles**, so `script-src`/`style-src` need `'unsafe-inline'` or a per-request
+  nonce. `'unsafe-inline'` gives up most of the XSS protection a CSP is for.
+- The only nonce path is a **Proxy** file (`src/proxy.ts`) that generates a fresh nonce per request;
+  Next.js then applies it to its own scripts. This release adds no Proxy, and the static
+  `headers()` config cannot mint a per-request value.
+- Product photos load from `res.cloudinary.com`, so any policy's `img-src` must keep agreeing with
+  the `images.remotePatterns` entry in `next.config.ts`, and the admin panel uploads to
+  `api.cloudinary.com`, which needs `connect-src`.
+
+Shipping a policy we cannot exercise against the storefront, the admin panel and Cloudinary would
+risk a broken panel on deploy, which is worse than the missing header. Follow-up: add a
+nonce-generating Proxy, keep the routes dynamically rendered, and set `script-src 'self'
+'nonce-…' 'strict-dynamic'`, `style-src 'self' 'nonce-…'`, `img-src 'self' data: blob:
+https://res.cloudinary.com`, `connect-src 'self' https://api.cloudinary.com`, `object-src 'none'`,
+`base-uri 'self'`, `form-action 'self'` and `frame-ancestors 'none'` — then verify all three
+surfaces before shipping.
+
 ## Scripts
 
 | Script | What it does |
 | --- | --- |
 | `npm run dev` | Development server |
 | `npm run build` | Production build |
+| `npm run check:bundle` | Post-build scan of `.next/static` for server-only secret names (`CLOUDINARY_API_SECRET`, `ADMIN_PASSWORD_HASH`, `ADMIN_SESSION_SECRET`); exits non-zero on a leak. Run after `npm run build` |
 | `npm run start` | Serve the production build |
 | `npm run lint` | ESLint |
 | `npm run typecheck` | TypeScript, no emit |
